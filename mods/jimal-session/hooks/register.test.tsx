@@ -581,6 +581,10 @@ test('fix English: a prompt the person did not type (a task notification, a peer
   await ($.prompt.submit({ text: 'please fix teh header of the page', origin: { kind: 'composer' } } as never) as ReturnType<typeof submit>)
   expect(words(await checkUnder($, 'please fix teh header of the page'))).toContain('teh')
   expect(await checkUnder($, 'please fix teh header of the page', { kind: 'peer' })).toBeUndefined()
+  // A teammate's row is `unclassified`, but carries `from`: no box either.
+  const ui = await $.ui.mount({ plugin: 'jimal-session', surface: 'desktop', component: 'UserMessage', props: { text: 'please fix teh header of the page', origin: { kind: 'unclassified' }, from: { name: 'teammate' }, isExpanded: false } as never })
+  expect(await ui.find({ key: 'prompt-check' })).toBeFalsy()
+  await ui.unmount()
 })
 
 test('fix English: the corrections are drawn under the prompt\'s row and open the pane, coloured; the model is not asked to repeat them; a right prompt gets neither', async ($, on) => {

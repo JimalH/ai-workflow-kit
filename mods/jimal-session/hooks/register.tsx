@@ -962,8 +962,10 @@ const promptExtras = async ($: EngineInterface, text: string, where: Where): Pro
       // Into the mistake log for review; a failed write never holds the prompt up.
       await logProof($, body, proof).catch(() => undefined)
       if (sw.inPane) await $.ui.open({ id: PANE, title: 'Prompt check' }).catch(() => undefined)
-      // Drawn under the prompt's row by this mod; the model is not asked to repeat it.
-      if (sw.inReply) await keepProof($, body, proof)
+      // Drawn under the prompt's row by this mod (while In reply is on); the model is not asked
+      // to repeat it. Kept whichever display is on: a check belongs to the words checked, so
+      // turning In reply on later shows it under those words' rows.
+      await keepProof($, body, proof)
     }
   }
 
@@ -1438,10 +1440,14 @@ export const register: Register = on => {
     const row = await next(e)
     const sw = await read($, promptSwitches)
     if (!sw.fixEnglish || !sw.inReply) return row
-    const props = e.props as { text?: string; origin?: { kind: string; name?: string } }
+    const props = e.props as { text?: string; origin?: { kind: string; name?: string }; from?: unknown; task?: unknown }
     const origin = props.origin
-    // The person's own prompt, or this mod's resend of a held one.
-    const isPersons = !origin || TYPED_KINDS.has(origin.kind) || (origin.kind === 'plugin' && origin.name === 'jimal-session')
+    // The person's own prompt, or this mod's resend of a held one; never a row another sender's
+    // message or a notification fills (a teammate's row is `unclassified` too, with `from` set).
+    const isPersons =
+      props.from === undefined &&
+      props.task === undefined &&
+      (!origin || TYPED_KINDS.has(origin.kind) || (origin.kind === 'plugin' && origin.name === 'jimal-session'))
     if (!isPersons || typeof props.text !== 'string') return row
     const key = proofKey(props.text)
     const found = [...(await read($, proofs))].reverse().find(p => p.key === key)
