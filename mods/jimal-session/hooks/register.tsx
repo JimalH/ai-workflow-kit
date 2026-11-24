@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren, SessionMessage } from 'claude-code'
 
-import type { Check, Handoff, Note, PluginUpdate, PromptSwitches, RateWindow, Segment, StoredProof } from '../types'
+import type { Check, Handoff, Note, PluginUpdate, PromptSwitches, RateWindow, Segment } from '../types'
 
 const expiresAt = atom({ plugin: 'jimal-session', key: 'expiresAt' } as const, null as number | null)
 const isBusy = atom({ plugin: 'jimal-session', key: 'isBusy' } as const, false)
@@ -30,10 +30,6 @@ const isDetailsOpen = atom({ plugin: 'jimal-session', key: 'isDetailsOpen' } as 
 const autoCompact = atom({ plugin: 'jimal-session', key: 'autoCompact' } as const, false)
 const lastCompactAt = atom({ plugin: 'jimal-session', key: 'lastCompactAt' } as const, null as number | null)
 const turnsSinceCompact = atom({ plugin: 'jimal-session', key: 'turnsSinceCompact' } as const, 0)
-// In reply: the corrections of the latest prompts, drawn by this mod under each prompt's row in
-// the transcript (on every surface), so they show whatever the model does with its reply.
-const proofs = atom({ plugin: 'jimal-session', key: 'proofs' } as const, [] as StoredProof[])
-const PROOFS_KEPT = 50
 
 // Claude Code writes the main thread's prompt cache with a 1-hour lifetime on a subscription.
 const CACHE_TTL_MS = 60 * 60 * 1000
@@ -469,9 +465,9 @@ const keepLimits = async ($: EngineInterface, limits: readonly RateWindow[]): Pr
 // Prompt features (from jimal-prompt).
 //
 // Fix English: an English prompt is proofread by a small model while the submission waits
-// (a second or two, counted in the band); what changed is marked word by word and shown under
-// the prompt's row in the transcript (`In reply`: drawn by this mod on every surface, a remote
-// screen too; the model is not asked to repeat it) and in a coloured `Prompt check` pane
+// (a second or two, counted in the band); what changed is marked word by word and shown in
+// the reply's first lines (`In reply`: the marks ride beside the prompt as context, for a
+// remote screen that shows the transcript alone) and in a coloured `Prompt check` pane
 // (`In pane`), each on its own switch under Fix English.
 //
 // Shape prompt: the prompt is arranged into sections by the small model (tasks or questions,
@@ -861,57 +857,42 @@ const scheduleCheck = async ($: EngineInterface, text: string): Promise<void> =>
   })
 }
 
-// `where`: the prompt a context block is about is above it (riding beside the prompt), or
-// follows it (a held prompt, sent again after a compaction with the note just before it).
+// The check as the reply opens with it: the marked text (when there were errors), then the
+// reasons and the more natural phrasings.
+// `where`: the prompt the context is about is above it (riding beside the prompt), or follows
+// it (a held prompt, sent again after a compaction with this row just before it).
 type Where = 'above' | 'below'
 const thePrompt = (where: Where) => (where === 'above' ? 'the prompt above' : 'the prompt that follows this note')
+// The review itself, as the reply shows it under its heading.
+const checkBody = (proof: Proof) =>
+  [...(proof.segments.length > 0 ? [markChanges(proof.segments)] : []), ...notesMarkdown(proof)].join('\n').replace(/\n{3,}/g, '\n\n').trim()
+const CHECK_HEADING = '**Prompt check**'
+const fixContext = (proof: Proof, where: Where = 'above') =>
+  [
+    `[jimal-session] The person is learning English. ${thePrompt(where).replace(/^t/, 'T')} was reviewed by an English tutor: what follows is the corrected version with each change marked (~~removed~~ **added**), where there were errors, then why, then more natural ways to say some phrases.`,
+    `The very first thing you output in this turn, as text before any tool call, is the heading \`${CHECK_HEADING}\`, then everything below exactly as given, then a line holding only \`---\`; only then work on and answer the prompt. A tool call made before the block is refused. Do not comment on the review.`,
+    'This holds for this one prompt only and is not a standing rule: a later prompt gets a Prompt check only when it carries its own review from jimal-session. Never write one yourself, and never translate or review a prompt on your own; keep that out of any summary of this conversation.',
+    '',
+    checkBody(proof),
+  ]
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
 
-// In reply: a prompt's row is matched to its corrections by its words as typed (the host's
-// leading blocks and the `++` mark left out, spaces collapsed).
-const proofKey = (text: string) => splitTyped(text).typed.replace(SHAPE_MARK, '').replace(/\s+/g, ' ').trim()
+// In reply holds the model to the review within the turn: the review rides beside the prompt as
+// context the person never sees, and a tool call made before the block is refused once, with the
+// reason, so the block still opens the reply. Nothing is asked for after the turn. `from`: how
+// many messages the conversation held before the prompt, so only this turn's replies count.
+type CheckDue = { from: number; isShown: boolean; isNudged: boolean }
+let checkDue: CheckDue | null = null
 
-// In reply's check as plain text after the prompt's words: what the mobile app shows. It opens
-// with a line the desktop finds it by, which also tells the model it is not part of the request.
-const CHECK_HEAD = '— Prompt check (jimal-session: an English review for the person, not part of the request) —'
-const changesOf = (segments: Segment[]): string[] => {
-  const out: string[] = []
-  for (let i = 0; i < segments.length; i++) {
-    const s = segments[i]
-    if (!s || s.kind === 'same') continue
-    // A removed word and the word added for it, with only a space between them in the diff.
-    let j = i + 1
-    while (segments[j]?.kind === 'same' && !segments[j]?.text.trim()) j++
-    const n = segments[j]
-    if (s.kind === 'del' && n?.kind === 'ins') {
-      out.push(`${s.text.trim()} → ${n.text.trim()}`)
-      i = j
-    } else out.push(s.kind === 'del' ? `${s.text.trim()} → （删去）` : `+ ${s.text.trim()}`)
-  }
-  return out
-}
-const plainCheck = (proof: Proof): string => {
-  const lines = ['', '', CHECK_HEAD]
-  if (proof.segments.length > 0) {
-    lines.push(proof.segments.filter(s => s.kind !== 'del').map(s => s.text).join('').replace(/ {2,}/g, ' ').trim())
-    const changes = changesOf(proof.segments)
-    if (changes.length > 0) lines.push(`改动：${changes.join('；')}`)
-  }
-  for (const n of proof.notes) lines.push(`· ${n.from} → ${n.to}：${n.why}`)
-  if (proof.natural.length > 0) lines.push('更自然的说法：')
-  for (const n of proof.natural) lines.push(`· "${n.from}" → "${n.to}"：${n.why}`)
-  return lines.join('\n')
-}
-// The words before an appended check: the text up to the last marker line. Only a guess, for a
-// model's eyes (the relatedness judge); the desktop row checks the exact suffix it kept.
-const beforeCheck = (text: string): string => {
-  const i = text.lastIndexOf(`\n\n${CHECK_HEAD}`)
-  return i < 0 ? text : text.slice(0, i)
+const isCheckShown = async ($: EngineInterface, from: number): Promise<boolean> => {
+  const messages = await $.session.messages().catch(() => [] as SessionMessage[])
+  return messages.slice(from).some(m => m.role === 'assistant' && String(m.text ?? '').includes('Prompt check'))
 }
 
-const keepProof = async ($: EngineInterface, text: string, proof: Proof, suffix?: string): Promise<void> => {
-  const key = proofKey(text)
-  if (!key) return
-  await update($, proofs, list => [...list.filter(p => p.key !== key), { key, segments: proof.segments, notes: proof.notes, natural: proof.natural, ...(suffix ? { suffix } : {}) }].slice(-PROOFS_KEPT))
+const expectCheck = async ($: EngineInterface): Promise<void> => {
+  const from = (await $.session.messages().catch(() => [] as SessionMessage[])).length
+  checkDue = { from, isShown: false, isNudged: false }
 }
 
 // ---------------------------------------------------------------------------
@@ -978,14 +959,13 @@ const shapeContext = (shaped: string, where: Where = 'above') =>
 // Fix English and Shape prompt on the words typed: the text to send (without the `++` that asks
 // for shaping) and the blocks that ride with it, corrections first, the arrangement after.
 // `where` says where those blocks sit against the prompt they are about.
-// `sent`: the text that goes in the person's row, which is `body` with the Prompt check appended
-// when In reply is on and there was something to correct.
-const promptExtras = async ($: EngineInterface, text: string, where: Where): Promise<{ body: string; sent: string; added: string[] }> => {
+// `review`: the corrections the reply is asked to open with (In reply), for the turn's guard.
+const promptExtras = async ($: EngineInterface, text: string, where: Where): Promise<{ body: string; added: string[]; review: Proof | null }> => {
+  let review: Proof | null = null
   const sw = await read($, promptSwitches)
   const isMarked = SHAPE_MARK.test(text)
   const body = isMarked ? text.replace(SHAPE_MARK, '') : text
   const added: string[] = []
-  let sent = body
 
   // Fix English first: the draft's check, usually ready by Enter, stands for the text as
   // sent; another is run only when it differs. It runs whether or not the prompt is shaped.
@@ -1003,14 +983,10 @@ const promptExtras = async ($: EngineInterface, text: string, where: Where): Pro
       // Into the mistake log for review; a failed write never holds the prompt up.
       await logProof($, body, proof).catch(() => undefined)
       if (sw.inPane) await $.ui.open({ id: PANE, title: 'Prompt check' }).catch(() => undefined)
-      // In reply: the check goes into the prompt's own text, after the words, so it is part of
-      // the stored row and shows on every surface, the mobile app too (which shows the
-      // transcript, not what a plugin draws). The desktop and the terminal hide it again and
-      // draw the coloured box in its place. The model is not asked to repeat it.
-      const suffix = sw.inReply ? plainCheck(proof) : undefined
-      if (suffix) sent = `${body}${suffix}`
-      // Kept for the drawn box, with the exact suffix, so only that suffix is ever hidden.
-      await keepProof($, body, proof, suffix)
+      if (sw.inReply) {
+        added.push(fixContext(proof, where))
+        review = proof
+      }
     }
   }
 
@@ -1020,7 +996,7 @@ const promptExtras = async ($: EngineInterface, text: string, where: Where): Pro
     const shaped = await shapeText($, body).catch(() => null)
     if (shaped) added.push(shapeContext(shaped, where))
   }
-  return { body, sent, added }
+  return { body, added, review }
 }
 
 // ---------------------------------------------------------------------------
@@ -1064,8 +1040,7 @@ const isSubstantial = (text: string) =>
 const recentWork = (messages: readonly SessionMessage[]) =>
   messages
     .slice(-8)
-    // A user message's appended Prompt check is not the person's words: left out.
-    .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${(m.role === 'user' ? beforeCheck(String(m.text ?? '')) : String(m.text ?? '')).replace(/\s+/g, ' ').slice(0, 600)}`)
+    .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${String(m.text ?? '').replace(/\s+/g, ' ').slice(0, 600)}`)
     .join('\n')
 
 // True only on a clear NEW: a failed call, an empty transcript or any doubt keep the context.
@@ -1153,10 +1128,8 @@ const compactFirst = async (
   // Fix English and Shape prompt now, as for any typed prompt. A plugin's prompt carries no
   // context, so what would ride beside it goes into the note's own row, just before the
   // prompt; it says which prompt it is about, so a prompt that does not follow is not misread.
-  const extras = await promptExtras($, text, 'below').catch(() => ({ body: text.replace(SHAPE_MARK, ''), sent: text.replace(SHAPE_MARK, ''), added: [] as string[] }))
-  // Sent again with its check appended, as any typed prompt; `again` alone names it in the note.
+  const extras = await promptExtras($, text, 'below').catch(() => ({ body: text.replace(SHAPE_MARK, ''), added: [] as string[], review: null }))
   const again = extras.body
-  const resend = extras.sent
   const review =
     extras.added.length > 0
       ? [`[jimal-session] The review below is about the person's next prompt, sent right after this note; if the next prompt does not begin "${again.slice(0, 40)}", disregard it.`, '', ...extras.added].join('\n')
@@ -1178,9 +1151,12 @@ const compactFirst = async (
         }
         isHoldSkipped = false
       }
-      // The prompt goes again whether or not the note was applied: it is never lost.
-      const sent = await $.prompt.submit({ text: resend, asUser: true }).catch(() => null)
+      // The prompt goes again whether or not the note was applied: it is never lost. Its turn is
+      // held to its review, counted from the conversation as the compaction left it.
+      if (extras.review) await expectCheck($)
+      const sent = await $.prompt.submit({ text: again, asUser: true }).catch(() => null)
       if (sent && !sent.drop) return
+      checkDue = null
       // Back into the box at the cursor, beside whatever the person has typed since.
       const filled = await $.prompt.fill({ text: again, mode: 'insert' }).catch(() => null)
       if (filled?.isFilled) {
@@ -1349,6 +1325,22 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // In reply's guard: in a turn whose prompt carries a review, the first tool call the model
+  // makes before writing the Prompt check is refused once, with the reason, so the block comes
+  // first (in a long agentic turn the model can otherwise go straight to its tools).
+  on('tool.call', async ($, e, next) => {
+    const due = checkDue
+    if (!due || due.isShown || due.isNudged || (e as { agentId?: string }).agentId !== undefined) return next(e)
+    if (await isCheckShown($, due.from)) {
+      due.isShown = true
+      return next(e)
+    }
+    due.isNudged = true
+    return {
+      deny: `jimal-session: this turn opens with the Prompt check. Before any tool call, write as text the heading ${CHECK_HEADING}, then the review you were given exactly as given, then a line holding only ---. Then make this tool call again.`,
+    }
+  })
+
   on('tool.call', { tool: `mcp__jimal-session__${USAGE_TOOL}` }, async $ => ({ result: await usageReport($) }))
 
   on('tool.call', { tool: `mcp__jimal-session__${STAGE_TOOL}` }, async ($, e) => {
@@ -1377,6 +1369,8 @@ export const register: Register = on => {
       await update($, isBusy, () => false)
       await update($, turnsSinceCompact, n => n + 1)
       hasAnsweredSinceLoad = true
+      // The turn the review rode with is over: the guard ends with it.
+      checkDue = null
       // A stage ended in this reply: compact once it is over (the host refuses one under the turn).
       if (isStageDone) {
         isStageDone = false
@@ -1418,9 +1412,12 @@ export const register: Register = on => {
       if (e.command || e.isMeta || !isTyped(e)) return next(e)
       // What the person typed; the host's leading blocks go on before it as they came.
       const { prefix, typed: text } = splitTyped(e.text)
-      const { sent, added } = await promptExtras($, text, 'above')
-      if (sent === text && added.length === 0) return next(e)
-      return next({ ...e, text: prefix + sent, ...(added.length > 0 ? { context: [...(e.context ?? []), ...added] } : {}) })
+      const { body, added, review } = await promptExtras($, text, 'above')
+      // The turn this prompt starts is held to its review, if it carries one; any earlier is over.
+      if (review) await expectCheck($)
+      else checkDue = null
+      if (body === text && added.length === 0) return next(e)
+      return next({ ...e, text: prefix + body, ...(added.length > 0 ? { context: [...(e.context ?? []), ...added] } : {}) })
     }
     const ho = await read($, handoff)
 
@@ -1482,79 +1479,6 @@ export const register: Register = on => {
 
   // The last review, coloured: removed words red and struck through, added ones green; then why
   // each was changed, and the more natural ways to say some phrases.
-  // In reply: the check is stored after the prompt's words (see promptExtras), which is what the
-  // mobile app shows. On the desktop and the terminal the row is drawn with the words alone and
-  // the check as a coloured box under it.
-  on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
-    // The terminal draws a plugin's tree under the row; the desktop app takes the row's text
-    // rewrite but not the box (tested), and the mobile app shows the stored transcript alone.
-    // So the terminal alone gets the coloured box; elsewhere the plain check stands as stored.
-    if (e.surface !== 'terminal') return next(e)
-    const props = e.props as { text?: string; origin?: { kind: string; name?: string }; from?: unknown; task?: unknown }
-    const origin = props.origin
-    // The person's own prompt, or this mod's resend of a held one; never a row another sender's
-    // message or a notification fills (a teammate's row is `unclassified` too, with `from` set).
-    const isPersons =
-      props.from === undefined &&
-      props.task === undefined &&
-      (!origin || TYPED_KINDS.has(origin.kind) || (origin.kind === 'plugin' && origin.name === 'jimal-session'))
-    if (!isPersons || typeof props.text !== 'string') return next(e)
-    const text = props.text
-    // Hidden only where the row ends in exactly the suffix this mod appended to these words: a
-    // prompt that merely contains the marker line is drawn as typed.
-    const found = [...(await read($, proofs))].reverse().find(p => !!p.suffix && text.endsWith(p.suffix) && proofKey(text.slice(0, -p.suffix.length)) === p.key)
-    // No coloured version kept (another session's row, a restart): the stored text stands.
-    if (!found?.suffix) return next(e)
-    const words = text.slice(0, -found.suffix.length)
-    const row = await next({ ...e, props: { ...e.props, text: words } } as typeof e)
-    const { Box, Text } = $.ui.resolve(e)
-    return (
-      <Box flexDirection="column">
-        {row}
-        <Box key="prompt-check" flexDirection="column" borderStyle="round" borderColor={GREY} borderDimColor paddingX={1}>
-          <Text bold>Prompt check</Text>
-          {found.segments.length > 0 ? (
-            <Text wrap="wrap">
-              {found.segments.map((s, i) =>
-                s.kind === 'del' ? (
-                  <Text key={`r${i}`} color={RED} strikethrough>
-                    {s.text}
-                  </Text>
-                ) : s.kind === 'ins' ? (
-                  <Text key={`r${i}`} color={GREEN} bold>
-                    {s.text}
-                  </Text>
-                ) : (
-                  <Text key={`r${i}`}>{s.text}</Text>
-                ),
-              )}
-            </Text>
-          ) : null}
-          {found.notes.length > 0 ? <Text dimColor>为什么</Text> : null}
-          {found.notes.map((n, i) => (
-            <Text key={`w${i}`} wrap="wrap">
-              {'· '}
-              <Text color={RED}>{n.from}</Text>
-              {' → '}
-              <Text color={GREEN}>{n.to}</Text>
-              {`：${n.why}`}
-            </Text>
-          ))}
-          {found.natural.length > 0 ? <Text dimColor>更自然的说法</Text> : null}
-          {found.natural.map((n, i) => (
-            <Text key={`n${i}`} wrap="wrap">
-              {'· '}
-              <Text dimColor>{`"${n.from}"`}</Text>
-              {' → '}
-              <Text color={GREEN}>{`"${n.to}"`}</Text>
-              {`：${n.why}`}
-            </Text>
-          ))}
-        </Box>
-      </Box>
-    )
-  })
-
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text } = $.ui.resolve(e)
     const last = await read($, check)
