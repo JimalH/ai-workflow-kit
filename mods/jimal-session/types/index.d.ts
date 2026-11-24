@@ -66,6 +66,8 @@ export type StoredProof = {
   segments: Segment[]
   notes: Note[]
   natural: Note[]
+  /** The exact text appended after the words (In reply), to tell it from the person's own text. */
+  suffix?: string
 }
 
 declare module 'claude-code' {

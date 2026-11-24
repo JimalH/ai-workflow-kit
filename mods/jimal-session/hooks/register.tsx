@@ -901,16 +901,17 @@ const plainCheck = (proof: Proof): string => {
   for (const n of proof.natural) lines.push(`· "${n.from}" → "${n.to}"：${n.why}`)
   return lines.join('\n')
 }
-// A row's words, and the check appended to them if any.
-const splitCheck = (text: string): { words: string; hasCheck: boolean } => {
-  const i = text.indexOf(`\n\n${CHECK_HEAD}`)
-  return i < 0 ? { words: text, hasCheck: false } : { words: text.slice(0, i), hasCheck: true }
+// The words before an appended check: the text up to the last marker line. Only a guess, for a
+// model's eyes (the relatedness judge); the desktop row checks the exact suffix it kept.
+const beforeCheck = (text: string): string => {
+  const i = text.lastIndexOf(`\n\n${CHECK_HEAD}`)
+  return i < 0 ? text : text.slice(0, i)
 }
 
-const keepProof = async ($: EngineInterface, text: string, proof: Proof): Promise<void> => {
+const keepProof = async ($: EngineInterface, text: string, proof: Proof, suffix?: string): Promise<void> => {
   const key = proofKey(text)
   if (!key) return
-  await update($, proofs, list => [...list.filter(p => p.key !== key), { key, segments: proof.segments, notes: proof.notes, natural: proof.natural }].slice(-PROOFS_KEPT))
+  await update($, proofs, list => [...list.filter(p => p.key !== key), { key, segments: proof.segments, notes: proof.notes, natural: proof.natural, ...(suffix ? { suffix } : {}) }].slice(-PROOFS_KEPT))
 }
 
 // ---------------------------------------------------------------------------
@@ -1002,14 +1003,14 @@ const promptExtras = async ($: EngineInterface, text: string, where: Where): Pro
       // Into the mistake log for review; a failed write never holds the prompt up.
       await logProof($, body, proof).catch(() => undefined)
       if (sw.inPane) await $.ui.open({ id: PANE, title: 'Prompt check' }).catch(() => undefined)
-      // Kept for the drawn box on the desktop and the terminal, whichever display is on: a check
-      // belongs to the words checked.
-      await keepProof($, body, proof)
       // In reply: the check goes into the prompt's own text, after the words, so it is part of
       // the stored row and shows on every surface, the mobile app too (which shows the
       // transcript, not what a plugin draws). The desktop and the terminal hide it again and
       // draw the coloured box in its place. The model is not asked to repeat it.
-      if (sw.inReply) sent = `${body}${plainCheck(proof)}`
+      const suffix = sw.inReply ? plainCheck(proof) : undefined
+      if (suffix) sent = `${body}${suffix}`
+      // Kept for the drawn box, with the exact suffix, so only that suffix is ever hidden.
+      await keepProof($, body, proof, suffix)
     }
   }
 
@@ -1063,7 +1064,8 @@ const isSubstantial = (text: string) =>
 const recentWork = (messages: readonly SessionMessage[]) =>
   messages
     .slice(-8)
-    .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${String(m.text ?? '').replace(/\s+/g, ' ').slice(0, 600)}`)
+    // A user message's appended Prompt check is not the person's words: left out.
+    .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${(m.role === 'user' ? beforeCheck(String(m.text ?? '')) : String(m.text ?? '')).replace(/\s+/g, ' ').slice(0, 600)}`)
     .join('\n')
 
 // True only on a clear NEW: a failed call, an empty transcript or any doubt keep the context.
@@ -1494,12 +1496,13 @@ export const register: Register = on => {
       props.task === undefined &&
       (!origin || TYPED_KINDS.has(origin.kind) || (origin.kind === 'plugin' && origin.name === 'jimal-session'))
     if (!isPersons || typeof props.text !== 'string') return next(e)
-    const { words, hasCheck } = splitCheck(props.text)
-    if (!hasCheck) return next(e)
-    const key = proofKey(words)
-    const found = [...(await read($, proofs))].reverse().find(p => p.key === key)
+    const text = props.text
+    // Hidden only where the row ends in exactly the suffix this mod appended to these words: a
+    // prompt that merely contains the marker line is drawn as typed.
+    const found = [...(await read($, proofs))].reverse().find(p => !!p.suffix && text.endsWith(p.suffix) && proofKey(text.slice(0, -p.suffix.length)) === p.key)
     // No coloured version kept (another session's row, a restart): the stored text stands.
-    if (!found) return next(e)
+    if (!found?.suffix) return next(e)
+    const words = text.slice(0, -found.suffix.length)
     const row = await next({ ...e, props: { ...e.props, text: words } } as typeof e)
     const { Box, Text } = $.ui.resolve(e)
     return (

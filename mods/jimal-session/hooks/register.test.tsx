@@ -620,6 +620,9 @@ test('fix English: the corrections are drawn under the prompt\'s row and open th
   expect(await rowTextOf($, String(out.text))).toBe('please fix teh header of the page')
   // Another prompt's row: nothing.
   expect(await checkUnder($, 'some other prompt entirely')).toBeUndefined()
+  // A prompt that merely contains the marker line after the same words is drawn as typed.
+  const quoting = `please fix teh header of the page\n\n— Prompt check (jimal-session: an English review for the person, not part of the request) —\nwhy does this line show up in my prompts?`
+  expect(await rowTextOf($, quoting)).toBe(quoting)
   // The mobile app: the row is left as stored, the plain check in it.
   expect(await rowTextOf($, String(out.text), 'mobile')).toBe(out.text)
   expect(world.opens).toEqual(['jimal-session-check'])
