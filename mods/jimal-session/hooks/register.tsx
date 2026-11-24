@@ -870,6 +870,43 @@ const thePrompt = (where: Where) => (where === 'above' ? 'the prompt above' : 't
 // leading blocks and the `++` mark left out, spaces collapsed).
 const proofKey = (text: string) => splitTyped(text).typed.replace(SHAPE_MARK, '').replace(/\s+/g, ' ').trim()
 
+// In reply's check as plain text after the prompt's words: what the mobile app shows. It opens
+// with a line the desktop finds it by, which also tells the model it is not part of the request.
+const CHECK_HEAD = '— Prompt check (jimal-session: an English review for the person, not part of the request) —'
+const changesOf = (segments: Segment[]): string[] => {
+  const out: string[] = []
+  for (let i = 0; i < segments.length; i++) {
+    const s = segments[i]
+    if (!s || s.kind === 'same') continue
+    // A removed word and the word added for it, with only a space between them in the diff.
+    let j = i + 1
+    while (segments[j]?.kind === 'same' && !segments[j]?.text.trim()) j++
+    const n = segments[j]
+    if (s.kind === 'del' && n?.kind === 'ins') {
+      out.push(`${s.text.trim()} → ${n.text.trim()}`)
+      i = j
+    } else out.push(s.kind === 'del' ? `${s.text.trim()} → （删去）` : `+ ${s.text.trim()}`)
+  }
+  return out
+}
+const plainCheck = (proof: Proof): string => {
+  const lines = ['', '', CHECK_HEAD]
+  if (proof.segments.length > 0) {
+    lines.push(proof.segments.filter(s => s.kind !== 'del').map(s => s.text).join('').replace(/ {2,}/g, ' ').trim())
+    const changes = changesOf(proof.segments)
+    if (changes.length > 0) lines.push(`改动：${changes.join('；')}`)
+  }
+  for (const n of proof.notes) lines.push(`· ${n.from} → ${n.to}：${n.why}`)
+  if (proof.natural.length > 0) lines.push('更自然的说法：')
+  for (const n of proof.natural) lines.push(`· "${n.from}" → "${n.to}"：${n.why}`)
+  return lines.join('\n')
+}
+// A row's words, and the check appended to them if any.
+const splitCheck = (text: string): { words: string; hasCheck: boolean } => {
+  const i = text.indexOf(`\n\n${CHECK_HEAD}`)
+  return i < 0 ? { words: text, hasCheck: false } : { words: text.slice(0, i), hasCheck: true }
+}
+
 const keepProof = async ($: EngineInterface, text: string, proof: Proof): Promise<void> => {
   const key = proofKey(text)
   if (!key) return
@@ -940,11 +977,14 @@ const shapeContext = (shaped: string, where: Where = 'above') =>
 // Fix English and Shape prompt on the words typed: the text to send (without the `++` that asks
 // for shaping) and the blocks that ride with it, corrections first, the arrangement after.
 // `where` says where those blocks sit against the prompt they are about.
-const promptExtras = async ($: EngineInterface, text: string, where: Where): Promise<{ body: string; added: string[] }> => {
+// `sent`: the text that goes in the person's row, which is `body` with the Prompt check appended
+// when In reply is on and there was something to correct.
+const promptExtras = async ($: EngineInterface, text: string, where: Where): Promise<{ body: string; sent: string; added: string[] }> => {
   const sw = await read($, promptSwitches)
   const isMarked = SHAPE_MARK.test(text)
   const body = isMarked ? text.replace(SHAPE_MARK, '') : text
   const added: string[] = []
+  let sent = body
 
   // Fix English first: the draft's check, usually ready by Enter, stands for the text as
   // sent; another is run only when it differs. It runs whether or not the prompt is shaped.
@@ -962,10 +1002,14 @@ const promptExtras = async ($: EngineInterface, text: string, where: Where): Pro
       // Into the mistake log for review; a failed write never holds the prompt up.
       await logProof($, body, proof).catch(() => undefined)
       if (sw.inPane) await $.ui.open({ id: PANE, title: 'Prompt check' }).catch(() => undefined)
-      // Drawn under the prompt's row by this mod (while In reply is on); the model is not asked
-      // to repeat it. Kept whichever display is on: a check belongs to the words checked, so
-      // turning In reply on later shows it under those words' rows.
+      // Kept for the drawn box on the desktop and the terminal, whichever display is on: a check
+      // belongs to the words checked.
       await keepProof($, body, proof)
+      // In reply: the check goes into the prompt's own text, after the words, so it is part of
+      // the stored row and shows on every surface, the mobile app too (which shows the
+      // transcript, not what a plugin draws). The desktop and the terminal hide it again and
+      // draw the coloured box in its place. The model is not asked to repeat it.
+      if (sw.inReply) sent = `${body}${plainCheck(proof)}`
     }
   }
 
@@ -975,7 +1019,7 @@ const promptExtras = async ($: EngineInterface, text: string, where: Where): Pro
     const shaped = await shapeText($, body).catch(() => null)
     if (shaped) added.push(shapeContext(shaped, where))
   }
-  return { body, added }
+  return { body, sent, added }
 }
 
 // ---------------------------------------------------------------------------
@@ -1107,8 +1151,10 @@ const compactFirst = async (
   // Fix English and Shape prompt now, as for any typed prompt. A plugin's prompt carries no
   // context, so what would ride beside it goes into the note's own row, just before the
   // prompt; it says which prompt it is about, so a prompt that does not follow is not misread.
-  const extras = await promptExtras($, text, 'below').catch(() => ({ body: text.replace(SHAPE_MARK, ''), added: [] as string[] }))
+  const extras = await promptExtras($, text, 'below').catch(() => ({ body: text.replace(SHAPE_MARK, ''), sent: text.replace(SHAPE_MARK, ''), added: [] as string[] }))
+  // Sent again with its check appended, as any typed prompt; `again` alone names it in the note.
   const again = extras.body
+  const resend = extras.sent
   const review =
     extras.added.length > 0
       ? [`[jimal-session] The review below is about the person's next prompt, sent right after this note; if the next prompt does not begin "${again.slice(0, 40)}", disregard it.`, '', ...extras.added].join('\n')
@@ -1131,7 +1177,7 @@ const compactFirst = async (
         isHoldSkipped = false
       }
       // The prompt goes again whether or not the note was applied: it is never lost.
-      const sent = await $.prompt.submit({ text: again, asUser: true }).catch(() => null)
+      const sent = await $.prompt.submit({ text: resend, asUser: true }).catch(() => null)
       if (sent && !sent.drop) return
       // Back into the box at the cursor, beside whatever the person has typed since.
       const filled = await $.prompt.fill({ text: again, mode: 'insert' }).catch(() => null)
@@ -1370,9 +1416,9 @@ export const register: Register = on => {
       if (e.command || e.isMeta || !isTyped(e)) return next(e)
       // What the person typed; the host's leading blocks go on before it as they came.
       const { prefix, typed: text } = splitTyped(e.text)
-      const { body, added } = await promptExtras($, text, 'above')
-      if (body === text && added.length === 0) return next(e)
-      return next({ ...e, text: prefix + body, ...(added.length > 0 ? { context: [...(e.context ?? []), ...added] } : {}) })
+      const { sent, added } = await promptExtras($, text, 'above')
+      if (sent === text && added.length === 0) return next(e)
+      return next({ ...e, text: prefix + sent, ...(added.length > 0 ? { context: [...(e.context ?? []), ...added] } : {}) })
     }
     const ho = await read($, handoff)
 
@@ -1434,12 +1480,11 @@ export const register: Register = on => {
 
   // The last review, coloured: removed words red and struck through, added ones green; then why
   // each was changed, and the more natural ways to say some phrases.
-  // In reply: a prompt's corrections, drawn by this mod right under the prompt's row in the
-  // transcript, on every surface, so they show whatever the model does with its reply.
+  // In reply: the check is stored after the prompt's words (see promptExtras), which is what the
+  // mobile app shows. On the desktop and the terminal the row is drawn with the words alone and
+  // the check as a coloured box under it.
   on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
-    const row = await next(e)
-    const sw = await read($, promptSwitches)
-    if (!sw.fixEnglish || !sw.inReply) return row
+    if (e.surface === 'mobile') return next(e)
     const props = e.props as { text?: string; origin?: { kind: string; name?: string }; from?: unknown; task?: unknown }
     const origin = props.origin
     // The person's own prompt, or this mod's resend of a held one; never a row another sender's
@@ -1448,23 +1493,14 @@ export const register: Register = on => {
       props.from === undefined &&
       props.task === undefined &&
       (!origin || TYPED_KINDS.has(origin.kind) || (origin.kind === 'plugin' && origin.name === 'jimal-session'))
-    if (!isPersons || typeof props.text !== 'string') return row
-    const key = proofKey(props.text)
+    if (!isPersons || typeof props.text !== 'string') return next(e)
+    const { words, hasCheck } = splitCheck(props.text)
+    if (!hasCheck) return next(e)
+    const key = proofKey(words)
     const found = [...(await read($, proofs))].reverse().find(p => p.key === key)
-    if (!found) return row
-    // The mobile app draws a plugin's tree under a row as one quiet line, the rest behind a tap,
-    // unless the Box holding the row and the rest has a border: then as a card under the row.
-    // There the check is markdown, which the app draws well.
-    if (e.surface === 'mobile') {
-      const mobile = $.ui.resolve(e)
-      const md = ['**Prompt check**', '', ...(found.segments.length > 0 ? [markChanges(found.segments), ''] : []), ...notesMarkdown(found)].join('\n').replace(/\n{3,}/g, '\n\n').trim()
-      return (
-        <mobile.Box flexDirection="column" borderStyle="round" borderColor={GREY}>
-          {row}
-          <mobile.Markdown key="prompt-check" text={md} />
-        </mobile.Box>
-      )
-    }
+    // No coloured version kept (another session's row, a restart): the stored text stands.
+    if (!found) return next(e)
+    const row = await next({ ...e, props: { ...e.props, text: words } } as typeof e)
     const { Box, Text } = $.ui.resolve(e)
     return (
       <Box flexDirection="column">

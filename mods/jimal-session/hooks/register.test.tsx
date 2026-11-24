@@ -27,6 +27,8 @@ type World = {
   logs: string[]
   // The arguments of each /compact the mod ran.
   compactArgs: string[]
+  // The text each UserMessage row handed down to the engine's own drawing.
+  rows: string[]
 }
 
 // A session in E:\AI workflow on Windows, with the fork, files and commands recorded.
@@ -35,7 +37,8 @@ async function session(
   on: On,
   opts: { fork?: string; forkReason?: string; skill?: string; weekLeftMs?: number; noUsage?: boolean; weekOnly?: boolean; context?: Record<string, unknown>; cost?: { usd: number }; settings?: Record<string, unknown>; store?: Record<string, unknown>; files?: Record<string, string>; run?: (argv: string[]) => Partial<{ exitCode: number; stdout: string; stderr: string }> | undefined; reply?: string | ((prompt: string, system: string) => string); fail?: boolean; delayMs?: number; coldFork?: boolean; compactOk?: boolean; messages?: { role: string; text: string }[]; refusePluginPrompt?: boolean; refuseFill?: boolean; turnDuringFork?: boolean; desktopCompact?: boolean } = {},
 ) {
-  const world: World = { forks: [], writes: { ...opts.files }, runs: [], compacts: [], toasts: [], store: { ...opts.store }, completions: [], opens: [], closes: [], submits: [], fills: [], appends: [], compacted: [], logs: [], compactArgs: [] }
+  const world: World = { forks: [], writes: { ...opts.files }, runs: [], compacts: [], toasts: [], store: { ...opts.store }, completions: [], opens: [], closes: [], submits: [], fills: [], appends: [], compacted: [], logs: [], compactArgs: [], rows: [] }
+  currentWorld = world
   const clock = mock.clock(on, { now: START })
   mock.env(on, { USERPROFILE: 'C:\\Users\\me' })
   on('session.start', async () => ({ cwd: 'E:\\AI workflow' }) as never)
@@ -149,6 +152,7 @@ async function session(
     return { value: undefined } as never
   })
   on('ui.render', ($, e) => {
+    if ((e as { component?: string }).component === 'UserMessage') world.rows.push(String((e as { props: { text?: string } }).props.text))
     const { Text } = $.ui.resolve(e)
     return (<Text>below</Text>) as never
   })
@@ -213,7 +217,13 @@ async function checkLine($: Engine): Promise<{ text: string; color?: unknown; st
 
 // In reply: the Prompt check drawn under a prompt's row in the transcript, as its texts with
 // colour and strike; undefined when none is drawn.
-async function checkUnder($: Engine, text: string, origin: unknown = { kind: 'composer' }): Promise<{ text: string; color?: unknown; strikethrough?: unknown }[] | undefined> {
+// The row is drawn from the text as stored: the latest submission of these words, with the check
+// the mod appended to it, if any.
+let currentWorld: World | null = null
+const storedText = (words: string): string =>
+  [...(currentWorld?.submits ?? [])].reverse().find(s => s.text === words || s.text.startsWith(`${words}\n\n— Prompt check`))?.text ?? words
+async function checkUnder($: Engine, words: string, origin: unknown = { kind: 'composer' }): Promise<{ text: string; color?: unknown; strikethrough?: unknown }[] | undefined> {
+  const text = storedText(words)
   const ui = await $.ui.mount({ plugin: 'jimal-session', surface: 'desktop', component: 'UserMessage', props: { text, origin, isExpanded: false } as never })
   const box = await ui.find({ key: 'prompt-check' })
   const all = box ? await ui.findAll({ type: 'Text' }) : []
@@ -224,6 +234,14 @@ async function checkUnder($: Engine, text: string, origin: unknown = { kind: 'co
   return from < 0 ? [] : texts.slice(from)
 }
 const words = (drawn: { text: string }[] | undefined) => (drawn ?? []).map(t => t.text)
+// The text the row hands down to the drawing beneath (the engine's own row), on a surface.
+async function rowTextOf($: Engine, text: string, surface: 'desktop' | 'mobile' = 'desktop'): Promise<string | undefined> {
+  let seen: string | undefined
+  const ui = await $.ui.mount({ plugin: 'jimal-session', surface, component: 'UserMessage', props: { text, origin: { kind: 'composer' }, isExpanded: false } as never })
+  seen = currentWorld?.rows.at(-1)
+  await ui.unmount()
+  return seen
+}
 
 const typed = ($: Engine, text: string) =>
   ($.prompt as unknown as { change: (e: unknown) => Promise<unknown> }).change({ text, cursor: text.length, origin: { kind: 'engine' } })
@@ -590,23 +608,20 @@ test('fix English: a prompt the person did not type (a task notification, a peer
 test('fix English: the corrections are drawn under the prompt\'s row and open the pane, coloured; the model is not asked to repeat them; a right prompt gets neither', async ($, on) => {
   const { world } = await session($, on, { reply: p => p.replace('teh', 'the'), store: { prompt: { ...PROMPT_ON, fixEnglish: true } } })
   const out = await submit($, 'please fix teh header of the page')
-  expect(out.text).toBe('please fix teh header of the page')
-  // Nothing for the model: the check is drawn by the mod.
+  // The check goes after the words in the prompt's own text: stored, so the mobile app shows it.
+  expect(out.text).toBe('please fix teh header of the page\n\n— Prompt check (jimal-session: an English review for the person, not part of the request) —\nplease fix the header of the page\n改动：teh → the')
+  // No context block asking the model to repeat it.
   expect(out.context).toBeUndefined()
+  // The desktop: the row's words alone, and the coloured box under them.
   const under = await checkUnder($, 'please fix teh header of the page')
   expect(under?.[0]?.text).toBe('Prompt check')
   expect(under?.find(t => t.text === 'teh')).toMatchObject({ color: '#e0846b', strikethrough: true })
   expect(under?.find(t => t.text === 'the')).toMatchObject({ color: '#4caf6e' })
-  // Another prompt's row, and with In reply off, nothing.
+  expect(await rowTextOf($, String(out.text))).toBe('please fix teh header of the page')
+  // Another prompt's row: nothing.
   expect(await checkUnder($, 'some other prompt entirely')).toBeUndefined()
-  // The mobile app: a bordered Box around the row asks for a card, the check as markdown.
-  const phone = await $.ui.mount({ plugin: 'jimal-session', surface: 'mobile', component: 'UserMessage', props: { text: 'please fix teh header of the page', origin: { kind: 'bridge' }, isExpanded: false } as never })
-  const md = await phone.findAll({ type: 'Markdown' })
-  const boxes = await phone.findAll({ type: 'Box' })
-  await phone.unmount()
-  expect(String(md[0]?.props.text)).toContain('**Prompt check**')
-  expect(String(md[0]?.props.text)).toContain('~~teh~~ **the**')
-  expect(boxes.some(b => b.props.borderStyle === 'round')).toBe(true)
+  // The mobile app: the row is left as stored, the plain check in it.
+  expect(await rowTextOf($, String(out.text), 'mobile')).toBe(out.text)
   expect(world.opens).toEqual(['jimal-session-check'])
   expect(world.completions[0]?.system).toMatch(/English tutor/)
   const ui = await $.ui.mount({ plugin: 'jimal-session', surface: 'desktop', component: 'Pane', requestId: 'jimal-session-check', props: {} as never })
@@ -619,8 +634,10 @@ test('fix English: the corrections are drawn under the prompt\'s row and open th
   expect(right.context).toBeUndefined()
   expect(await checkUnder($, 'please fix the header of the page')).toBeUndefined()
   expect(world.opens).toHaveLength(1)
-  // In reply off: the row is drawn as it is.
+  // In reply off: the prompt goes as typed, and its row is drawn as it is.
   await press($, 'in-reply')
+  const off = await submit($, 'please fix teh header of the page')
+  expect(off.text).toBe('please fix teh header of the page')
   expect(await checkUnder($, 'please fix teh header of the page')).toBeUndefined()
 })
 
@@ -634,7 +651,7 @@ test('fix English, tutor: why each error was fixed and more natural phrasings ri
   })
   const { world } = await session($, on, { reply: tutor, store: { prompt: { ...PROMPT_ON, fixEnglish: true } } })
   const out = await submit($, 'I get nearly 500 Mbps before')
-  expect(out.text).toBe('I get nearly 500 Mbps before')
+  expect(String(out.text).startsWith('I get nearly 500 Mbps before\n\n— Prompt check')).toBe(true)
   const under = words(await checkUnder($, 'I get nearly 500 Mbps before')).join('')
   expect(under).toContain('used to')
   expect(under).toContain('为什么')
@@ -728,7 +745,7 @@ test('shape prompt with Fix English on: both run, the corrections first and the 
   const shaped = '**Tasks**\n1. make teh page faster\n\n**Context**\nit is slow'
   const { world } = await session($, on, { reply: (p, system) => (/extractive organiser/.test(system) ? shaped : p.replace('teh', 'the')), store: { prompt: { ...PROMPT_ON, fixEnglish: true, shapePrompt: true } } })
   const out = await submit($, 'make teh page faster, it is slow')
-  expect(out.text).toBe('make teh page faster, it is slow')
+  expect(String(out.text).startsWith('make teh page faster, it is slow\n\n— Prompt check')).toBe(true)
   // The arrangement rides for the model; the corrections are drawn under the row.
   expect(out.context).toHaveLength(1)
   expect(out.context?.[0]).toContain('arranged the prompt above into sections')
@@ -740,7 +757,7 @@ test('shape prompt with Fix English on: both run, the corrections first and the 
 test('shape prompt with Fix English on: a prompt the organiser gives back unchanged still gets its corrections', async ($, on) => {
   const { world } = await session($, on, { reply: (p, system) => (/extractive organiser/.test(system) ? p : p.replace('teh', 'the')), store: { prompt: { ...PROMPT_ON, fixEnglish: true, shapePrompt: true } } })
   const out = await submit($, 'now make teh footer faster too')
-  expect(out.text).toBe('now make teh footer faster too')
+  expect(String(out.text).startsWith('now make teh footer faster too\n\n— Prompt check')).toBe(true)
   expect(out.context).toBeUndefined()
   expect(words(await checkUnder($, 'now make teh footer faster too'))).toContain('teh')
   expect(world.completions).toHaveLength(2)
@@ -1002,7 +1019,8 @@ test('auto-compact, desktop: a held prompt keeps its Fix English review and its 
   expect(world.appends).toHaveLength(0)
   // The prompt as typed, without the `++` mark, after it.
   const again = world.submits.filter(s => (s.origin as { kind?: string } | undefined)?.kind === 'plugin')
-  expect(again.map(s => s.text)).toEqual(['recommend a few scince fiction novels for a beginner'])
+  expect(again).toHaveLength(1)
+  expect(again[0]?.text.startsWith('recommend a few scince fiction novels for a beginner\n\n— Prompt check')).toBe(true)
   const resent = await checkUnder($, 'recommend a few scince fiction novels for a beginner', { kind: 'plugin', name: 'jimal-session', asUser: true })
   expect(words(resent)).toContain('scince')
   // The note file is gone: written for this session, it must not open a new conversation.
