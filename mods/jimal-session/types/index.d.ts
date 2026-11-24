@@ -59,6 +59,15 @@ export type Check = {
   status: 'checking' | 'ready' | 'submitted'
 }
 
+/** A prompt's corrections, kept to be drawn under that prompt's row (In reply). */
+export type StoredProof = {
+  /** The prompt's words as typed, spaces collapsed: what the row is matched by. */
+  key: string
+  segments: Segment[]
+  notes: Note[]
+  natural: Note[]
+}
+
 declare module 'claude-code' {
   interface PluginState {
     'jimal-session': {
@@ -91,6 +100,8 @@ declare module 'claude-code' {
       lastCompactAt: number | null
       /** Main-thread turns completed since that compaction. */
       turnsSinceCompact: number
+      /** In reply: the corrections of the latest prompts, drawn under each prompt's row. */
+      proofs: StoredProof[]
     }
   }
 }

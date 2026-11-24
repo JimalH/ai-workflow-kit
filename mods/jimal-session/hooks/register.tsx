@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren, SessionMessage } from 'claude-code'
 
-import type { Check, Handoff, Note, PluginUpdate, PromptSwitches, RateWindow, Segment } from '../types'
+import type { Check, Handoff, Note, PluginUpdate, PromptSwitches, RateWindow, Segment, StoredProof } from '../types'
 
 const expiresAt = atom({ plugin: 'jimal-session', key: 'expiresAt' } as const, null as number | null)
 const isBusy = atom({ plugin: 'jimal-session', key: 'isBusy' } as const, false)
@@ -30,6 +30,10 @@ const isDetailsOpen = atom({ plugin: 'jimal-session', key: 'isDetailsOpen' } as 
 const autoCompact = atom({ plugin: 'jimal-session', key: 'autoCompact' } as const, false)
 const lastCompactAt = atom({ plugin: 'jimal-session', key: 'lastCompactAt' } as const, null as number | null)
 const turnsSinceCompact = atom({ plugin: 'jimal-session', key: 'turnsSinceCompact' } as const, 0)
+// In reply: the corrections of the latest prompts, drawn by this mod under each prompt's row in
+// the transcript (on every surface), so they show whatever the model does with its reply.
+const proofs = atom({ plugin: 'jimal-session', key: 'proofs' } as const, [] as StoredProof[])
+const PROOFS_KEPT = 50
 
 // Claude Code writes the main thread's prompt cache with a 1-hour lifetime on a subscription.
 const CACHE_TTL_MS = 60 * 60 * 1000
@@ -465,9 +469,9 @@ const keepLimits = async ($: EngineInterface, limits: readonly RateWindow[]): Pr
 // Prompt features (from jimal-prompt).
 //
 // Fix English: an English prompt is proofread by a small model while the submission waits
-// (a second or two, counted in the band); what changed is marked word by word and shown in
-// the reply's first lines (`In reply`: the marks ride beside the prompt as context, for a
-// remote screen that shows the transcript alone) and in a coloured `Prompt check` pane
+// (a second or two, counted in the band); what changed is marked word by word and shown under
+// the prompt's row in the transcript (`In reply`: drawn by this mod on every surface, a remote
+// screen too; the model is not asked to repeat it) and in a coloured `Prompt check` pane
 // (`In pane`), each on its own switch under Fix English.
 //
 // Shape prompt: the prompt is arranged into sections by the small model (tasks or questions,
@@ -857,23 +861,20 @@ const scheduleCheck = async ($: EngineInterface, text: string): Promise<void> =>
   })
 }
 
-// The check as the reply opens with it: the marked text (when there were errors), then the
-// reasons and the more natural phrasings.
-// `where`: the prompt the context is about is above it (riding beside the prompt), or follows
-// it (a held prompt, sent again after a compaction with this row just before it).
+// `where`: the prompt a context block is about is above it (riding beside the prompt), or
+// follows it (a held prompt, sent again after a compaction with the note just before it).
 type Where = 'above' | 'below'
 const thePrompt = (where: Where) => (where === 'above' ? 'the prompt above' : 'the prompt that follows this note')
-const fixContext = (proof: Proof, where: Where = 'above') =>
-  [
-    `[jimal-session] The person is learning English. ${thePrompt(where).replace(/^t/, 'T')} was reviewed by an English tutor: what follows is the corrected version with each change marked (~~removed~~ **added**), where there were errors, then why, then more natural ways to say some phrases.`,
-    'Open your reply with the heading `**Prompt check**`, then everything below exactly as given, then a line holding only `---`, and only then answer the prompt. Do not comment on the review.',
-    'This holds for this one prompt only and is not a standing rule: a later prompt gets a Prompt check only when it carries its own review from jimal-session. Never write one yourself, and never translate or review a prompt on your own; keep that out of any summary of this conversation.',
-    '',
-    ...(proof.segments.length > 0 ? [markChanges(proof.segments)] : []),
-    ...notesMarkdown(proof),
-  ]
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
+
+// In reply: a prompt's row is matched to its corrections by its words as typed (the host's
+// leading blocks and the `++` mark left out, spaces collapsed).
+const proofKey = (text: string) => splitTyped(text).typed.replace(SHAPE_MARK, '').replace(/\s+/g, ' ').trim()
+
+const keepProof = async ($: EngineInterface, text: string, proof: Proof): Promise<void> => {
+  const key = proofKey(text)
+  if (!key) return
+  await update($, proofs, list => [...list.filter(p => p.key !== key), { key, segments: proof.segments, notes: proof.notes, natural: proof.natural }].slice(-PROOFS_KEPT))
+}
 
 // ---------------------------------------------------------------------------
 // Auto-update: once a day at the session's start (and when the switch is turned on with a
@@ -961,7 +962,8 @@ const promptExtras = async ($: EngineInterface, text: string, where: Where): Pro
       // Into the mistake log for review; a failed write never holds the prompt up.
       await logProof($, body, proof).catch(() => undefined)
       if (sw.inPane) await $.ui.open({ id: PANE, title: 'Prompt check' }).catch(() => undefined)
-      if (sw.inReply) added.push(fixContext(proof, where))
+      // Drawn under the prompt's row by this mod; the model is not asked to repeat it.
+      if (sw.inReply) await keepProof($, body, proof)
     }
   }
 
@@ -1430,6 +1432,68 @@ export const register: Register = on => {
 
   // The last review, coloured: removed words red and struck through, added ones green; then why
   // each was changed, and the more natural ways to say some phrases.
+  // In reply: a prompt's corrections, drawn by this mod right under the prompt's row in the
+  // transcript, on every surface, so they show whatever the model does with its reply.
+  on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
+    const row = await next(e)
+    const sw = await read($, promptSwitches)
+    if (!sw.fixEnglish || !sw.inReply) return row
+    const props = e.props as { text?: string; origin?: { kind: string; name?: string } }
+    const origin = props.origin
+    // The person's own prompt, or this mod's resend of a held one.
+    const isPersons = !origin || TYPED_KINDS.has(origin.kind) || (origin.kind === 'plugin' && origin.name === 'jimal-session')
+    if (!isPersons || typeof props.text !== 'string') return row
+    const key = proofKey(props.text)
+    const found = [...(await read($, proofs))].reverse().find(p => p.key === key)
+    if (!found) return row
+    const { Box, Text } = $.ui.resolve(e)
+    return (
+      <Box flexDirection="column">
+        {row}
+        <Box key="prompt-check" flexDirection="column" borderStyle="round" borderColor={GREY} borderDimColor paddingX={1}>
+          <Text bold>Prompt check</Text>
+          {found.segments.length > 0 ? (
+            <Text wrap="wrap">
+              {found.segments.map((s, i) =>
+                s.kind === 'del' ? (
+                  <Text key={`r${i}`} color={RED} strikethrough>
+                    {s.text}
+                  </Text>
+                ) : s.kind === 'ins' ? (
+                  <Text key={`r${i}`} color={GREEN} bold>
+                    {s.text}
+                  </Text>
+                ) : (
+                  <Text key={`r${i}`}>{s.text}</Text>
+                ),
+              )}
+            </Text>
+          ) : null}
+          {found.notes.length > 0 ? <Text dimColor>为什么</Text> : null}
+          {found.notes.map((n, i) => (
+            <Text key={`w${i}`} wrap="wrap">
+              {'· '}
+              <Text color={RED}>{n.from}</Text>
+              {' → '}
+              <Text color={GREEN}>{n.to}</Text>
+              {`：${n.why}`}
+            </Text>
+          ))}
+          {found.natural.length > 0 ? <Text dimColor>更自然的说法</Text> : null}
+          {found.natural.map((n, i) => (
+            <Text key={`n${i}`} wrap="wrap">
+              {'· '}
+              <Text dimColor>{`"${n.from}"`}</Text>
+              {' → '}
+              <Text color={GREEN}>{`"${n.to}"`}</Text>
+              {`：${n.why}`}
+            </Text>
+          ))}
+        </Box>
+      </Box>
+    )
+  })
+
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text } = $.ui.resolve(e)
     const last = await read($, check)

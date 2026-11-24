@@ -211,6 +211,20 @@ async function checkLine($: Engine): Promise<{ text: string; color?: unknown; st
   return from < 0 ? [] : texts.slice(from)
 }
 
+// In reply: the Prompt check drawn under a prompt's row in the transcript, as its texts with
+// colour and strike; undefined when none is drawn.
+async function checkUnder($: Engine, text: string, origin: unknown = { kind: 'composer' }): Promise<{ text: string; color?: unknown; strikethrough?: unknown }[] | undefined> {
+  const ui = await $.ui.mount({ plugin: 'jimal-session', surface: 'desktop', component: 'UserMessage', props: { text, origin, isExpanded: false } as never })
+  const box = await ui.find({ key: 'prompt-check' })
+  const all = box ? await ui.findAll({ type: 'Text' }) : []
+  await ui.unmount()
+  if (!box) return undefined
+  const texts = all.map(t => ({ text: t.text, color: t.props.color, strikethrough: t.props.strikethrough }))
+  const from = texts.findIndex(t => t.text === 'Prompt check')
+  return from < 0 ? [] : texts.slice(from)
+}
+const words = (drawn: { text: string }[] | undefined) => (drawn ?? []).map(t => t.text)
+
 const typed = ($: Engine, text: string) =>
   ($.prompt as unknown as { change: (e: unknown) => Promise<unknown> }).change({ text, cursor: text.length, origin: { kind: 'engine' } })
 
@@ -562,18 +576,25 @@ test('fix English: a prompt the person did not type (a task notification, a peer
   expect(world.completions).toEqual([])
   expect(world.opens).toEqual([])
   expect(Object.keys(world.writes).filter(p => p.endsWith('english-log.md'))).toEqual([])
-  // What the person typed is still checked, and told that the check is for this prompt alone.
-  const mine = await ($.prompt.submit({ text: 'please fix teh header of the page', origin: { kind: 'composer' } } as never) as ReturnType<typeof submit>)
-  expect(mine.context?.[0]).toContain('~~teh~~ **the**')
-  expect(mine.context?.[0]).toContain('this one prompt only')
+  // What the person typed is still checked, and its Prompt check drawn under its row; the
+  // peer's message with the same words gets none.
+  await ($.prompt.submit({ text: 'please fix teh header of the page', origin: { kind: 'composer' } } as never) as ReturnType<typeof submit>)
+  expect(words(await checkUnder($, 'please fix teh header of the page'))).toContain('teh')
+  expect(await checkUnder($, 'please fix teh header of the page', { kind: 'peer' })).toBeUndefined()
 })
 
-test('fix English: the corrections ride as context and open the pane, coloured; a right prompt does neither', async ($, on) => {
+test('fix English: the corrections are drawn under the prompt\'s row and open the pane, coloured; the model is not asked to repeat them; a right prompt gets neither', async ($, on) => {
   const { world } = await session($, on, { reply: p => p.replace('teh', 'the'), store: { prompt: { ...PROMPT_ON, fixEnglish: true } } })
   const out = await submit($, 'please fix teh header of the page')
   expect(out.text).toBe('please fix teh header of the page')
-  expect(out.context?.[0]).toContain('~~teh~~ **the**')
-  expect(out.context?.[0]).toContain('**Prompt check**')
+  // Nothing for the model: the check is drawn by the mod.
+  expect(out.context).toBeUndefined()
+  const under = await checkUnder($, 'please fix teh header of the page')
+  expect(under?.[0]?.text).toBe('Prompt check')
+  expect(under?.find(t => t.text === 'teh')).toMatchObject({ color: '#e0846b', strikethrough: true })
+  expect(under?.find(t => t.text === 'the')).toMatchObject({ color: '#4caf6e' })
+  // Another prompt's row, and with In reply off, nothing.
+  expect(await checkUnder($, 'some other prompt entirely')).toBeUndefined()
   expect(world.opens).toEqual(['jimal-session-check'])
   expect(world.completions[0]?.system).toMatch(/English tutor/)
   const ui = await $.ui.mount({ plugin: 'jimal-session', surface: 'desktop', component: 'Pane', requestId: 'jimal-session-check', props: {} as never })
@@ -584,7 +605,11 @@ test('fix English: the corrections ride as context and open the pane, coloured; 
 
   const right = await submit($, 'please fix the header of the page')
   expect(right.context).toBeUndefined()
+  expect(await checkUnder($, 'please fix the header of the page')).toBeUndefined()
   expect(world.opens).toHaveLength(1)
+  // In reply off: the row is drawn as it is.
+  await press($, 'in-reply')
+  expect(await checkUnder($, 'please fix teh header of the page')).toBeUndefined()
 })
 
 const LOG = 'C:/Users/me/.claude/jimal-session/english-log.md'
@@ -598,11 +623,13 @@ test('fix English, tutor: why each error was fixed and more natural phrasings ri
   const { world } = await session($, on, { reply: tutor, store: { prompt: { ...PROMPT_ON, fixEnglish: true } } })
   const out = await submit($, 'I get nearly 500 Mbps before')
   expect(out.text).toBe('I get nearly 500 Mbps before')
-  const ctx = out.context?.[0] ?? ''
-  expect(ctx).toContain('I **used to** get nearly 500 Mbps before.')
-  expect(ctx).toContain('**为什么**\n- *get* → *used to get*：过去常发生、现在不再的事用 used to + 动词原形')
-  expect(ctx).not.toContain('大小写')
-  expect(ctx).toContain('**更自然的说法**\n- "I get nearly 500 Mbps before" → "I used to get nearly 500 Mbps"：before 和 used to 重复')
+  const under = words(await checkUnder($, 'I get nearly 500 Mbps before')).join('')
+  expect(under).toContain('used to')
+  expect(under).toContain('为什么')
+  expect(under).toContain('：过去常发生、现在不再的事用 used to + 动词原形')
+  expect(under).not.toContain('大小写')
+  expect(under).toContain('更自然的说法')
+  expect(under).toContain('：before 和 used to 重复')
   expect(world.completions[0]?.system).toMatch(/Never correct or mention: capitalisation/)
 
   const ui = await $.ui.mount({ plugin: 'jimal-session', surface: 'desktop', component: 'Pane', requestId: 'jimal-session-check', props: {} as never })
@@ -631,11 +658,13 @@ test('fix English, tutor: a correct but unnatural prompt gets only the natural p
         : JSON.stringify({ corrected: 'Please check the KC strategy on GitHub', why: [], natural: [] }),
     store: { prompt: { ...PROMPT_ON, fixEnglish: true } },
   })
-  const natural = await submit($, 'can you compare it, with pros and cons')
-  expect(natural.context?.[0]).toContain('**更自然的说法**')
-  expect((natural.context?.[0] ?? '').split('Do not comment on the review.')[1]).not.toContain('~~')
-  const caps = await submit($, 'please check the kc strategy on github')
-  expect(caps.context).toBeUndefined()
+  await submit($, 'can you compare it, with pros and cons')
+  const natural = await checkUnder($, 'can you compare it, with pros and cons')
+  expect(words(natural)).toContain('更自然的说法')
+  // No struck word: the prompt was right, only unnatural.
+  expect(natural?.some(t => t.strikethrough)).toBe(false)
+  await submit($, 'please check the kc strategy on github')
+  expect(await checkUnder($, 'please check the kc strategy on github')).toBeUndefined()
   expect((world.writes[LOG] ?? '').match(/^## /gm)).toHaveLength(1)
 })
 
@@ -651,10 +680,11 @@ test('english review: an empty log says so; otherwise the log is summarised and 
   expect(world.completions[0]?.prompt).toContain('I get 500 before')
 })
 
-test('fix English: In reply off keeps the context out, In pane off keeps the pane shut; both off, no call; a Chinese or short prompt is not checked', async ($, on) => {
+test('fix English: In reply off draws nothing under the row, In pane off keeps the pane shut; both off, no call; a Chinese or short prompt is not checked', async ($, on) => {
   const { world } = await session($, on, { reply: p => p.replace('teh', 'the'), store: { prompt: { ...PROMPT_ON, fixEnglish: true, inReply: false } } })
   const out = await submit($, 'please fix teh header of the page')
   expect(out.context).toBeUndefined()
+  expect(await checkUnder($, 'please fix teh header of the page')).toBeUndefined()
   expect(world.opens).toEqual(['jimal-session-check'])
   await press($, 'in-pane')
   await submit($, 'please fix teh header of the page')
@@ -687,9 +717,10 @@ test('shape prompt with Fix English on: both run, the corrections first and the 
   const { world } = await session($, on, { reply: (p, system) => (/extractive organiser/.test(system) ? shaped : p.replace('teh', 'the')), store: { prompt: { ...PROMPT_ON, fixEnglish: true, shapePrompt: true } } })
   const out = await submit($, 'make teh page faster, it is slow')
   expect(out.text).toBe('make teh page faster, it is slow')
-  expect(out.context).toHaveLength(2)
-  expect(out.context?.[0]).toContain('~~teh~~ **the**')
-  expect(out.context?.[1]).toContain('arranged the prompt above into sections')
+  // The arrangement rides for the model; the corrections are drawn under the row.
+  expect(out.context).toHaveLength(1)
+  expect(out.context?.[0]).toContain('arranged the prompt above into sections')
+  expect(words(await checkUnder($, 'make teh page faster, it is slow'))).toContain('teh')
   expect(world.completions.map(c => (/extractive organiser/.test(c.system) ? 'shape' : 'fix'))).toEqual(['fix', 'shape'])
   expect(world.opens).toEqual(['jimal-session-check'])
 })
@@ -698,8 +729,8 @@ test('shape prompt with Fix English on: a prompt the organiser gives back unchan
   const { world } = await session($, on, { reply: (p, system) => (/extractive organiser/.test(system) ? p : p.replace('teh', 'the')), store: { prompt: { ...PROMPT_ON, fixEnglish: true, shapePrompt: true } } })
   const out = await submit($, 'now make teh footer faster too')
   expect(out.text).toBe('now make teh footer faster too')
-  expect(out.context).toHaveLength(1)
-  expect(out.context?.[0]).toContain('~~teh~~ **the**')
+  expect(out.context).toBeUndefined()
+  expect(words(await checkUnder($, 'now make teh footer faster too'))).toContain('teh')
   expect(world.completions).toHaveLength(2)
 })
 
@@ -755,10 +786,10 @@ test('fix English, live: the draft is checked 900 ms after the last change and t
   expect(line?.find(t => t.text === 'teh')).toMatchObject({ color: '#e0846b', strikethrough: true })
   expect(line?.find(t => t.text === 'the')).toMatchObject({ color: '#4caf6e' })
 
-  // Enter: no second call, the corrections ride as context, and the line goes dim.
-  const out = await submit($, 'please fix teh header of the page')
+  // Enter: no second call, the corrections are drawn under the row, and the line goes dim.
+  await submit($, 'please fix teh header of the page')
   expect(world.completions).toHaveLength(1)
-  expect(out.context?.[0]).toContain('~~teh~~ **the**')
+  expect(words(await checkUnder($, 'please fix teh header of the page'))).toContain('teh')
   expect((await checkLine($))?.[0]).toMatchObject({ text: 'Fix English:', dim: true })
 
   // A right draft says so; a Chinese one clears the line.
@@ -921,7 +952,8 @@ test('the desktop\'s leading reminder: the prompt still counts as typed; checked
   // Fix English: the words after the reminder are proofread, the reminder goes on as it came.
   const fixed = (await $.prompt.submit({ text: `${reminder}please fix teh header of the page`, origin: { kind: 'sdk' } } as never)) as { text: string; context?: string[] }
   expect(fixed.text.startsWith(reminder)).toBe(true)
-  expect(fixed.context?.[0]).toContain('~~teh~~ **the**')
+  // The row shows the text with the reminder; it is matched by the words after it.
+  expect(words(await checkUnder($, `${reminder}please fix teh header of the page`, { kind: 'sdk' }))).toContain('teh')
   expect(world.completions.some(c => c.prompt.includes('Linked sessions'))).toBe(false)
   // Auto-compact: held, and the words alone sent again.
   await press($, 'auto-compact')
@@ -951,14 +983,16 @@ test('auto-compact, desktop: a held prompt keeps its Fix English review and its 
   const noteRow = world.compacted[0]?.[0]?.text ?? ''
   expect(noteRow).toContain('## Goal\nCron parser.')
   expect(noteRow).toContain('if the next prompt does not begin "recommend a few scince fiction novels fo"')
-  expect(noteRow).toContain('The prompt that follows this note was reviewed')
-  expect(noteRow).toContain('~~scince~~ **science**')
   expect(noteRow).toContain('arranged the prompt that follows this note')
   expect(noteRow).toContain(arranged)
+  // The corrections are not for the model: they are drawn under the resent prompt's row.
+  expect(noteRow).not.toContain('scince~~')
   expect(world.appends).toHaveLength(0)
   // The prompt as typed, without the `++` mark, after it.
   const again = world.submits.filter(s => (s.origin as { kind?: string } | undefined)?.kind === 'plugin')
   expect(again.map(s => s.text)).toEqual(['recommend a few scince fiction novels for a beginner'])
+  const resent = await checkUnder($, 'recommend a few scince fiction novels for a beginner', { kind: 'plugin', name: 'jimal-session', asUser: true })
+  expect(words(resent)).toContain('scince')
   // The note file is gone: written for this session, it must not open a new conversation.
   expect(Object.keys(world.writes).filter(p => p.includes('/handoffs/'))).toHaveLength(0)
 })
