@@ -1452,6 +1452,19 @@ export const register: Register = on => {
     const key = proofKey(props.text)
     const found = [...(await read($, proofs))].reverse().find(p => p.key === key)
     if (!found) return row
+    // The mobile app draws a plugin's tree under a row as one quiet line, the rest behind a tap,
+    // unless the Box holding the row and the rest has a border: then as a card under the row.
+    // There the check is markdown, which the app draws well.
+    if (e.surface === 'mobile') {
+      const mobile = $.ui.resolve(e)
+      const md = ['**Prompt check**', '', ...(found.segments.length > 0 ? [markChanges(found.segments), ''] : []), ...notesMarkdown(found)].join('\n').replace(/\n{3,}/g, '\n\n').trim()
+      return (
+        <mobile.Box flexDirection="column" borderStyle="round" borderColor={GREY}>
+          {row}
+          <mobile.Markdown key="prompt-check" text={md} />
+        </mobile.Box>
+      )
+    }
     const { Box, Text } = $.ui.resolve(e)
     return (
       <Box flexDirection="column">

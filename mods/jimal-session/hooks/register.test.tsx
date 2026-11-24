@@ -599,6 +599,14 @@ test('fix English: the corrections are drawn under the prompt\'s row and open th
   expect(under?.find(t => t.text === 'the')).toMatchObject({ color: '#4caf6e' })
   // Another prompt's row, and with In reply off, nothing.
   expect(await checkUnder($, 'some other prompt entirely')).toBeUndefined()
+  // The mobile app: a bordered Box around the row asks for a card, the check as markdown.
+  const phone = await $.ui.mount({ plugin: 'jimal-session', surface: 'mobile', component: 'UserMessage', props: { text: 'please fix teh header of the page', origin: { kind: 'bridge' }, isExpanded: false } as never })
+  const md = await phone.findAll({ type: 'Markdown' })
+  const boxes = await phone.findAll({ type: 'Box' })
+  await phone.unmount()
+  expect(String(md[0]?.props.text)).toContain('**Prompt check**')
+  expect(String(md[0]?.props.text)).toContain('~~teh~~ **the**')
+  expect(boxes.some(b => b.props.borderStyle === 'round')).toBe(true)
   expect(world.opens).toEqual(['jimal-session-check'])
   expect(world.completions[0]?.system).toMatch(/English tutor/)
   const ui = await $.ui.mount({ plugin: 'jimal-session', surface: 'desktop', component: 'Pane', requestId: 'jimal-session-check', props: {} as never })

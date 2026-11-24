@@ -239,3 +239,4 @@ claude plugin install jimal-session --marketplace JimalH/ai-workflow-kit
 ## Changes (0.11.2)
 
 - In reply: the Prompt check is drawn by the mod under the prompt's row in the transcript, instead of asking the model to open its reply with it. In a turn that started with tool calls the model could leave the block out (seen on PC2, a long agentic session): the review then never reached the person. The mod keeps the latest prompts' corrections and draws them on every surface; the model no longer gets the review as context, which also saves its tokens.
+- In the mobile app the Prompt check is a card under the prompt (the box holding the row is bordered, as the app asks for a card) with the check as markdown; without the border the app folded it into one quiet line behind a tap, and it was not seen.
