@@ -224,7 +224,7 @@ const storedText = (words: string): string =>
   [...(currentWorld?.submits ?? [])].reverse().find(s => s.text === words || s.text.startsWith(`${words}\n\n— Prompt check`))?.text ?? words
 async function checkUnder($: Engine, words: string, origin: unknown = { kind: 'composer' }): Promise<{ text: string; color?: unknown; strikethrough?: unknown }[] | undefined> {
   const text = storedText(words)
-  const ui = await $.ui.mount({ plugin: 'jimal-session', surface: 'desktop', component: 'UserMessage', props: { text, origin, isExpanded: false } as never })
+  const ui = await $.ui.mount({ plugin: 'jimal-session', surface: 'terminal', component: 'UserMessage', props: { text, origin, isExpanded: false } as never })
   const box = await ui.find({ key: 'prompt-check' })
   const all = box ? await ui.findAll({ type: 'Text' }) : []
   await ui.unmount()
@@ -235,7 +235,7 @@ async function checkUnder($: Engine, words: string, origin: unknown = { kind: 'c
 }
 const words = (drawn: { text: string }[] | undefined) => (drawn ?? []).map(t => t.text)
 // The text the row hands down to the drawing beneath (the engine's own row), on a surface.
-async function rowTextOf($: Engine, text: string, surface: 'desktop' | 'mobile' = 'desktop'): Promise<string | undefined> {
+async function rowTextOf($: Engine, text: string, surface: 'terminal' | 'desktop' | 'mobile' = 'terminal'): Promise<string | undefined> {
   let seen: string | undefined
   const ui = await $.ui.mount({ plugin: 'jimal-session', surface, component: 'UserMessage', props: { text, origin: { kind: 'composer' }, isExpanded: false } as never })
   seen = currentWorld?.rows.at(-1)
@@ -600,7 +600,7 @@ test('fix English: a prompt the person did not type (a task notification, a peer
   expect(words(await checkUnder($, 'please fix teh header of the page'))).toContain('teh')
   expect(await checkUnder($, 'please fix teh header of the page', { kind: 'peer' })).toBeUndefined()
   // A teammate's row is `unclassified`, but carries `from`: no box either.
-  const ui = await $.ui.mount({ plugin: 'jimal-session', surface: 'desktop', component: 'UserMessage', props: { text: 'please fix teh header of the page', origin: { kind: 'unclassified' }, from: { name: 'teammate' }, isExpanded: false } as never })
+  const ui = await $.ui.mount({ plugin: 'jimal-session', surface: 'terminal', component: 'UserMessage', props: { text: storedText('please fix teh header of the page'), origin: { kind: 'unclassified' }, from: { name: 'teammate' }, isExpanded: false } as never })
   expect(await ui.find({ key: 'prompt-check' })).toBeFalsy()
   await ui.unmount()
 })
@@ -612,7 +612,7 @@ test('fix English: the corrections are drawn under the prompt\'s row and open th
   expect(out.text).toBe('please fix teh header of the page\n\n— Prompt check (jimal-session: an English review for the person, not part of the request) —\nplease fix the header of the page\n改动：teh → the')
   // No context block asking the model to repeat it.
   expect(out.context).toBeUndefined()
-  // The desktop: the row's words alone, and the coloured box under them.
+  // The terminal: the row's words alone, and the coloured box under them.
   const under = await checkUnder($, 'please fix teh header of the page')
   expect(under?.[0]?.text).toBe('Prompt check')
   expect(under?.find(t => t.text === 'teh')).toMatchObject({ color: '#e0846b', strikethrough: true })
@@ -623,7 +623,8 @@ test('fix English: the corrections are drawn under the prompt\'s row and open th
   // A prompt that merely contains the marker line after the same words is drawn as typed.
   const quoting = `please fix teh header of the page\n\n— Prompt check (jimal-session: an English review for the person, not part of the request) —\nwhy does this line show up in my prompts?`
   expect(await rowTextOf($, quoting)).toBe(quoting)
-  // The mobile app: the row is left as stored, the plain check in it.
+  // The desktop and the mobile app: the row is left as stored, the plain check in it.
+  expect(await rowTextOf($, String(out.text), 'desktop')).toBe(out.text)
   expect(await rowTextOf($, String(out.text), 'mobile')).toBe(out.text)
   expect(world.opens).toEqual(['jimal-session-check'])
   expect(world.completions[0]?.system).toMatch(/English tutor/)

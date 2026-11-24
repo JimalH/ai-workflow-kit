@@ -1486,7 +1486,10 @@ export const register: Register = on => {
   // mobile app shows. On the desktop and the terminal the row is drawn with the words alone and
   // the check as a coloured box under it.
   on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
-    if (e.surface === 'mobile') return next(e)
+    // The terminal draws a plugin's tree under the row; the desktop app takes the row's text
+    // rewrite but not the box (tested), and the mobile app shows the stored transcript alone.
+    // So the terminal alone gets the coloured box; elsewhere the plain check stands as stored.
+    if (e.surface !== 'terminal') return next(e)
     const props = e.props as { text?: string; origin?: { kind: string; name?: string }; from?: unknown; task?: unknown }
     const origin = props.origin
     // The person's own prompt, or this mod's resend of a held one; never a row another sender's
