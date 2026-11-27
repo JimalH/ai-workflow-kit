@@ -85,7 +85,7 @@ declare module 'claude-code' {
       pluginUpdate: PluginUpdate
       /** A plugin update is running now. */
       isUpdating: boolean
-      /** Auto-compact: at a stage's end, and before a prompt that starts unrelated work, the context is replaced by a handover note. */
+      /** Auto-compact: the session may replace its context with a handover note when it judges the moment right (the `compact_context` tool). */
       autoCompact: boolean
       /** When a handover note last replaced this session's context, in ms since the epoch; null before any. */
       lastCompactAt: number | null

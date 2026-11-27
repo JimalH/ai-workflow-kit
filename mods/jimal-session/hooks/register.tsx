@@ -336,9 +336,6 @@ const isSdkRefusal = (reason: string) => /headless|SDK/.test(reason)
 // and the note waits here for the session.compact hook: the handoff stays quiet.
 const COMPACT_ARG = 'jimal-session handoff'
 let pendingNote: string | null = null
-// What rides with the next note this mod applies: a held prompt's review and arrangement, for
-// the prompt sent again right after it. Taken by the session.compact hook; null otherwise.
-let pendingExtras: string | null = null
 
 const applyNote = async ($: EngineInterface, text: string): Promise<{ isApplied: true } | { isApplied: false; reason: string }> => {
   const instructions = `${COMPACT_MARK}\n${text}`
@@ -1000,74 +997,52 @@ const promptExtras = async ($: EngineInterface, text: string, where: Where): Pro
 }
 
 // ---------------------------------------------------------------------------
-// Auto-compact: the context is replaced by a handover note at two moments, while the cache
-// is warm and the note costs little to write.
-//  - A stage's end: the model calls the `stage_done` tool when the work it was asked for is
-//    finished; once that reply ends, the note is written and applied.
-//  - Unrelated work: a typed prompt the small model judges to start a new task is held back
-//    (dropped), the note written and applied, and the same text sent again as the person's
-//    own words, so the answer starts from the note. The host refuses a compaction while a
-//    prompt.submit hook holds the turn, so the prompt has to go round.
-// Neither runs within COMPACT_GAP_MS of the last compaction, with nothing new since one, or
-// under COMPACT_MIN_PERCENT of the context window. Work still running is no bar: the note
-// carries it (the handoff skill's "Still running" section).
+// Auto-compact: the session itself decides when its context is replaced by a handover note.
+// The mod gives it the means, the `compact_context` tool, and the one fact it cannot see,
+// how full its context is (a line beside each typed prompt while the switch is on); it never
+// judges the moment itself. Two ways:
+//  - After the reply: a stretch of work is done; once the reply ends, the note is written and
+//    applied.
+//  - Before the answer (`resend_prompt`): the person's latest prompt starts unrelated work. The
+//    model ends its reply without answering it, the note is applied, and the prompt is sent
+//    again as the person's own words, so the answer starts from the note. The host refuses a
+//    compaction under a turn, so the prompt has to go round.
+// The mod refuses only what would go wrong: the switch off, a subagent (the engine compacts
+// a subagent's context; a plugin cannot), a note already being written, or nothing new since
+// the last compaction (a note of a note). Work still running is no bar: the note carries it
+// (the handoff skill's "Still running" section).
 
-const STAGE_TOOL = 'stage_done'
+const COMPACT_TOOL = 'compact_context'
 const AUTO_COMPACT_STORE_KEY = 'autoCompact'
-const COMPACT_GAP_MS = 30 * 60 * 1000
 const COMPACT_LABEL = '◷ Auto-compact · writing note…'
-// The model was told a stage ended; the note follows once its reply is over.
-let isStageDone = false
-// A main-thread answer completed since this module loaded. Before one (a fresh load, or
-// /reload-plugins), the host has no request to fork, so no note can be written: a prompt
-// held then would only go round for nothing.
-let hasAnsweredSinceLoad = false
-// A held prompt was put back into the box because no compaction happened: the next typed prompt
-// (that one, or whatever the box holds when Enter is pressed) is not held, whatever its text.
-let isHoldSkipped = false
+// The person's prompt that opened this turn, as it can be sent again: typed, as a new turn
+// (not over a running one), with no images (a plugin's prompt cannot carry them); else null.
+let turnPrompt: string | null = null
+// The model asked in this turn for a compaction once the reply ends; `resend`, the prompt to
+// send again after it, if it chose to answer that prompt from the note.
+let compactDue: { resend: string | null } | null = null
 
-const RELATED_SYSTEM = [
-  'You decide whether a new message from a user to a coding assistant continues the work of the conversation so far, or starts unrelated work.',
-  'Answer NEW only when the new message is clearly about a different task or topic and needs nothing from the earlier work.',
-  "Answers to the assistant's questions, follow-ups, corrections, go-aheads, requests to commit, push, test, explain or extend the earlier work, and anything you are unsure about are RELATED.",
-  'Reply with exactly one word: RELATED or NEW.',
-].join('\n')
-
-// Enough words to judge: a short go-ahead ("push", "好") continues the work by itself.
-const isSubstantial = (text: string) =>
-  isChinese(text) ? text.replace(/\s/g, '').length >= 8 : text.trim().split(/\s+/).length >= 4
-
-const recentWork = (messages: readonly SessionMessage[]) =>
-  messages
-    .slice(-8)
-    .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${String(m.text ?? '').replace(/\s+/g, ' ').slice(0, 600)}`)
-    .join('\n')
-
-// True only on a clear NEW: a failed call, an empty transcript or any doubt keep the context.
-const isNewTask = async ($: EngineInterface, text: string): Promise<boolean> => {
-  const messages = await $.session.messages().catch(() => [] as SessionMessage[])
-  if (messages.length === 0) return false
-  const r = await $.model
-    .complete({ model: SMALL_MODEL, system: RELATED_SYSTEM, prompt: `Conversation so far (latest messages):\n${recentWork(messages)}\n\nNew message:\n${text.slice(0, 2000)}`, maxTokens: 8 })
-    .catch(() => null)
-  return !!r && r.isAnswered && /^\W*NEW\b/i.test(r.text)
+// Beside each typed prompt while Auto-compact is on: the session cannot see its own fill.
+const compactHint = async ($: EngineInterface): Promise<string> => {
+  const pct = await contextPercent($).catch(() => null)
+  const fill = pct !== null ? `; the context holds ${pct}% of the window` : ''
+  return `[jimal-session] Auto-compact is on${fill}. Whether and when to compact is yours to decide, with the \`${COMPACT_TOOL}\` tool.`
 }
 
 // Why Auto-compact holds back now, or null.
 const autoCompactBar = async ($: EngineInterface): Promise<string | null> => {
   if (!(await read($, autoCompact))) return 'off'
   if (isNoteBusy) return 'a note is being written'
-  const last = await read($, lastCompactAt)
-  if (last !== null && (await $.clock.now()) - last < COMPACT_GAP_MS) return 'compacted less than 30 minutes ago'
-  return compactWaste($)
+  if ((await read($, lastCompactAt)) !== null && (await read($, turnsSinceCompact)) === 0) return 'nothing new since the last compaction'
+  return null
 }
 
 // Writes the note and lets it replace the context; the band counts it while it runs and
 // shows nothing after. A failure is a toast, and the session keeps its own context.
-// `extras` (a held prompt's review) go into the note's own row. The note file is deleted
-// once used either way: it was written for this session in the middle of its work, not for
-// a new conversation in the project, which would otherwise start from it.
-const runAutoCompact = async ($: EngineInterface, extras: string | null = null): Promise<boolean> => {
+// The note file is deleted once used either way: it was written for this session in the
+// middle of its work, not for a new conversation in the project, which would otherwise
+// start from it.
+const runAutoCompact = async ($: EngineInterface): Promise<boolean> => {
   if (isNoteBusy) return false
   isNoteBusy = true
   try {
@@ -1079,10 +1054,7 @@ const runAutoCompact = async ($: EngineInterface, extras: string | null = null):
         return false
       }
       if (await dropStaleNote($, note.path, from)) return false
-      pendingExtras = extras
-      const applied = await applyNote($, note.text).finally(() => {
-        pendingExtras = null
-      })
+      const applied = await applyNote($, note.text)
       await deleteFile($, note.path)
       await update($, handoff, (): Handoff => ({ status: 'idle', by: 'auto-compact' }))
       if (!applied.isApplied) {
@@ -1097,83 +1069,27 @@ const runAutoCompact = async ($: EngineInterface, extras: string | null = null):
   }
 }
 
-// After a reply that ended a stage.
-const compactAtStageEnd = async ($: EngineInterface): Promise<void> => {
-  const bar = await autoCompactBar($)
-  if (bar) {
-    $.ui.log(`jimal-session: auto-compact at a stage's end skipped: ${bar}`, { to: 'debug' })
+// A prompt the model chose to answer from the note goes again, as the person's own words,
+// whether or not the note was applied: its answer was held back for it, so it is never lost.
+const sendAgain = async ($: EngineInterface, text: string): Promise<void> => {
+  const sent = await $.prompt.submit({ text, asUser: true }).catch(() => null)
+  if (sent && !sent.drop) return
+  // Back into the box at the cursor, beside whatever the person has typed since.
+  const filled = await $.prompt.fill({ text, mode: 'insert' }).catch(() => null)
+  if (filled?.isFilled) {
+    $.ui.toast(say(text, 'Auto-compact: your message could not be sent again; it is back in the prompt box.', '自动压缩：你的消息没能重新发出，已放回输入框。'))
     return
   }
-  await runAutoCompact($)
+  $.ui.log(`jimal-session: a prompt could not be sent again or put back: ${text}`, { to: 'debug' })
+  $.ui.toast(say(text, `Auto-compact: your message could not be sent again. It was: ${text.slice(0, 400)}`, `自动压缩：你的消息没能重新发出，原文是：${text.slice(0, 400)}`))
 }
 
-// A typed prompt that starts unrelated work: dropped now, sent again as typed once the note
-// has replaced the context. Null when the prompt goes on as it is. A prompt typed over a
-// running turn, or carrying images (a plugin's prompt cannot carry them), is never held.
-const compactFirst = async (
-  $: EngineInterface,
-  e: { text: string; origin?: { kind: string }; turnId?: string; attachments?: readonly unknown[]; command?: unknown; isMeta?: true },
-): Promise<{ drop: string } | null> => {
-  if (e.command || e.isMeta || e.turnId || (e.attachments?.length ?? 0) > 0 || !isTyped(e)) return null
-  // Judged and sent again without the host's leading blocks: they were about this moment.
-  const text = splitTyped(e.text).typed
-  // The prompt after one put back for a compaction that did not happen goes on, held or not.
-  if (isHoldSkipped) {
-    isHoldSkipped = false
-    return null
-  }
-  if (!hasAnsweredSinceLoad || !isSubstantial(text) || (await $.session.turns().catch(() => 0)) === 0) return null
-  if (await autoCompactBar($)) return null
-  if (!(await isNewTask($, text))) return null
-  // Fix English and Shape prompt now, as for any typed prompt. A plugin's prompt carries no
-  // context, so what would ride beside it goes into the note's own row, just before the
-  // prompt; it says which prompt it is about, so a prompt that does not follow is not misread.
-  const extras = await promptExtras($, text, 'below').catch(() => ({ body: text.replace(SHAPE_MARK, ''), added: [] as string[], review: null }))
-  const again = extras.body
-  const review =
-    extras.added.length > 0
-      ? [`[jimal-session] The review below is about the person's next prompt, sent right after this note; if the next prompt does not begin "${again.slice(0, 40)}", disregard it.`, '', ...extras.added].join('\n')
-      : null
-  $.clock.after(APPLY_DELAY_MS, () => {
-    void (async () => {
-      // The rules again, at the moment of compacting: another note, or the switch turned off,
-      // may have come in while the small model judged the prompt.
-      const isCompacted = !(await autoCompactBar($).catch(() => 'unknown')) && (await runAutoCompact($, review).catch(() => false))
-      // Not compacted, and the review has nowhere to go: the prompt goes back into the box as
-      // typed (its `++` too), to be sent as any typed prompt, with its review beside it; it is
-      // not held a second time.
-      if (!isCompacted && review) {
-        isHoldSkipped = true
-        const back = await $.prompt.fill({ text, mode: 'insert' }).catch(() => null)
-        if (back?.isFilled) {
-          $.ui.toast(say(text, 'Auto-compact could not compact this time; your message is back in the prompt box: press Enter to send it.', '自动压缩这次没能压缩；你的消息已放回输入框，按回车发送即可。'))
-          return
-        }
-        isHoldSkipped = false
-      }
-      // The prompt goes again whether or not the note was applied: it is never lost. Its turn is
-      // held to its review, counted from the conversation as the compaction left it.
-      if (extras.review) await expectCheck($)
-      const sent = await $.prompt.submit({ text: again, asUser: true }).catch(() => null)
-      if (sent && !sent.drop) return
-      checkDue = null
-      // Back into the box at the cursor, beside whatever the person has typed since.
-      const filled = await $.prompt.fill({ text: again, mode: 'insert' }).catch(() => null)
-      if (filled?.isFilled) {
-        $.ui.toast(say(text, 'Auto-compact: your message could not be sent again; it is back in the prompt box.', '自动压缩：你的消息没能重新发出，已放回输入框。'))
-        return
-      }
-      $.ui.log(`jimal-session: a held prompt could not be sent again or put back: ${again}`, { to: 'debug' })
-      $.ui.toast(say(text, `Auto-compact: your message could not be sent again. It was: ${again.slice(0, 400)}`, `自动压缩：你的消息没能重新发出，原文是：${again.slice(0, 400)}`))
-    })().catch(() => undefined)
-  })
-  return {
-    drop: say(
-      text,
-      'Auto-compact: this looks like a new task, so the old context is replaced by a handover note first; your message follows by itself.',
-      '自动压缩：这条消息看起来是新任务，先把旧的上下文换成交接笔记，你的消息随后自动发出。',
-    ),
-  }
+// Once the reply that asked for it is over (the host refuses a compaction under the turn).
+const compactWhenAsked = async ($: EngineInterface, resend: string | null): Promise<void> => {
+  const bar = await autoCompactBar($)
+  if (bar) $.ui.log(`jimal-session: auto-compact skipped: ${bar}`, { to: 'debug' })
+  else await runAutoCompact($).catch(() => false)
+  if (resend !== null) await sendAgain($, resend)
 }
 
 const USAGE_TOOL = 'usage'
@@ -1270,13 +1186,20 @@ export const register: Register = on => {
     // Registered whether Auto-compact is on or not: a tool list that changes mid-session
     // would cost the prompt cache. Off, a call changes nothing and says so.
     await $.tool.register({
-      name: STAGE_TOOL,
+      name: COMPACT_TOOL,
       description:
-        "Mark the end of a stage of work, so the user's Auto-compact (when they have it on) can replace this conversation's context with a handover note once your reply ends. " +
-        'Call it at most once, near the end of a reply, only when the work the user asked for in this stretch is finished: delivered and checked, committed where that applies, ' +
-        'and nothing in this reply waits on their answer or decision. Do not call it mid-task, when you ask the user something, or when they will plainly carry on with the same work next. ' +
-        'Work still running in the background is no reason to hold back: the note carries it. It takes no input.',
-      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+        "Replace this conversation's context with a handover note written from it, at a moment you choose. Works only while the user has Auto-compact on; each of their prompts then says so, with how full the context is. " +
+        'Two ways. Without resend_prompt: finish your reply as usual; once it ends, the note replaces the context. Use it when a stretch of work is finished (delivered and checked, committed where that applies) and what comes next will not need the detail. ' +
+        "With resend_prompt true: the user's latest message starts work unrelated to the conversation so far. Do not answer it: call this, say in one short line that you compact first, and end your reply. Once compacted, their message is sent again and you answer it from the note. " +
+        'Weigh it yourself: compacting loses whatever detail the note does not carry, and a small context costs little to keep. Do not compact mid-task, or when your reply asks the user something they will answer from this context. ' +
+        "Work still running in the background is no reason to hold back: the note carries it. Call it at most once per reply, from the main conversation only (a subagent's context is compacted by the engine).",
+      inputSchema: {
+        type: 'object',
+        properties: {
+          resend_prompt: { type: 'boolean', description: "true: compact before answering the user's latest message, which is then sent again; omit or false: compact once this reply ends" },
+        },
+        additionalProperties: false,
+      },
     }).catch(() => undefined)
     await $.command.register({
       name: 'handoff-now',
@@ -1343,20 +1266,30 @@ export const register: Register = on => {
 
   on('tool.call', { tool: `mcp__jimal-session__${USAGE_TOOL}` }, async $ => ({ result: await usageReport($) }))
 
-  on('tool.call', { tool: `mcp__jimal-session__${STAGE_TOOL}` }, async ($, e) => {
+  // The session's own choice of moment; the mod refuses only what would go wrong.
+  on('tool.call', { tool: `mcp__jimal-session__${COMPACT_TOOL}` }, async ($, e) => {
     if (!(await read($, autoCompact))) return { result: 'Auto-compact is off; nothing changes.' }
-    // A subagent's stage is not the conversation's: only the main thread marks one.
-    if ((e as { agentId?: string }).agentId !== undefined) return { result: 'Only the main conversation marks a stage; nothing changes.' }
-    isStageDone = true
-    return { result: 'Noted. If nothing holds it back, a handover note replaces the context once this reply ends; finish the reply as usual.' }
+    // A plugin can compact the main conversation only; the engine compacts a subagent's own.
+    if ((e as { agentId?: string }).agentId !== undefined) return { result: "Only the main conversation compacts this way; a subagent's context is compacted by the engine when it fills. Nothing changes." }
+    if (isNoteBusy) return { result: 'A handover note is being written already; nothing changes.' }
+    if ((e as { resend_prompt?: unknown }).resend_prompt !== true) {
+      compactDue = { resend: null }
+      return { result: 'Noted. Finish your reply as usual; once it ends, a handover note replaces the context.' }
+    }
+    if (turnPrompt === null) {
+      compactDue = { resend: null }
+      return { result: "The user's latest message cannot be sent again (it was not typed as a new turn, or it carries images), so answer it in this reply as usual; the context is compacted once the reply ends." }
+    }
+    compactDue = { resend: turnPrompt }
+    return { result: "Noted. Do not answer the user's message now: say in one short line that you compact first, and end your reply. Once compacted, their message is sent again and you answer it from the note." }
   })
 
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
       await update($, isBusy, () => true)
       turnSeq += 1
-      // A stage marked in an earlier turn that never completed does not carry over.
-      isStageDone = false
+      // A compaction asked for in an earlier turn that never completed does not carry over.
+      compactDue = null
     }
     return next(e)
   })
@@ -1368,14 +1301,14 @@ export const register: Register = on => {
       await update($, expiresAt, () => at + CACHE_TTL_MS)
       await update($, isBusy, () => false)
       await update($, turnsSinceCompact, n => n + 1)
-      hasAnsweredSinceLoad = true
       // The turn the review rode with is over: the guard ends with it.
       checkDue = null
-      // A stage ended in this reply: compact once it is over (the host refuses one under the turn).
-      if (isStageDone) {
-        isStageDone = false
-        $.clock.after(APPLY_DELAY_MS, () => void compactAtStageEnd($).catch(() => undefined))
-      }
+      // The model asked for a compaction in this reply: it runs once the reply is over (the
+      // host refuses one under the turn).
+      const due = compactDue
+      compactDue = null
+      turnPrompt = null
+      if (due) $.clock.after(APPLY_DELAY_MS, () => void compactWhenAsked($, due.resend).catch(() => undefined))
     }
     return result
   })
@@ -1389,12 +1322,8 @@ export const register: Register = on => {
     const note = e.instructions?.trim() === COMPACT_ARG ? (pendingNote ?? '') : (e.instructions ?? '').slice(COMPACT_MARK.length).trim()
     if (!note) return { skip: 'jimal-session: the handover note was not there to apply' }
     await update($, handoff, prev => ({ ...prev, isApplied: true }))
-    // A held prompt's review rides in the note's own row: no extra row, which the desktop
-    // host refuses a plugin outside a turn.
-    const extras = pendingExtras
-    pendingExtras = null
     const messages: SessionMessage[] = [
-      { role: 'user', text: extras ? `${noteMessage(note)}\n\n${extras}` : noteMessage(note), toolUses: [] },
+      { role: 'user', text: noteMessage(note), toolUses: [] },
       { role: 'assistant', text: noteAck(note), toolUses: [] },
     ]
     return { messages }
@@ -1416,6 +1345,12 @@ export const register: Register = on => {
       // The turn this prompt starts is held to its review, if it carries one; any earlier is over.
       if (review) await expectCheck($)
       else checkDue = null
+      // Auto-compact: a prompt that opens a turn is kept as it could be sent again, and the
+      // context's fill rides beside it, for the session's own choice of moment.
+      if (!e.turnId) {
+        turnPrompt = ((e as { attachments?: readonly unknown[] }).attachments?.length ?? 0) > 0 ? null : body
+        if (await read($, autoCompact)) added.push(await compactHint($))
+      }
       if (body === text && added.length === 0) return next(e)
       return next({ ...e, text: prefix + body, ...(added.length > 0 ? { context: [...(e.context ?? []), ...added] } : {}) })
     }
@@ -1440,9 +1375,6 @@ export const register: Register = on => {
         return next({ ...e, text: `${noteMessage(note)}\n\n---\n\n${e.text}` })
       }
     }
-    // Unrelated work with Auto-compact on: the old context goes first, the prompt follows.
-    const held = await compactFirst($, e).catch(() => null)
-    if (held) return held
     return withPrompt(e)
   })
 
@@ -1750,7 +1682,7 @@ export const register: Register = on => {
               await update($, keepWarmUntil, () => null)
             }
           }),
-          // Auto-compact goes with either: it works at a stage's end and before unrelated work.
+          // Auto-compact goes with either: it lets the session compact when it judges the moment right.
           row('auto-compact', 'Auto-compact', isCompact, async () => {
             const value = await update($, autoCompact, v => !v)
             await $.store.set(AUTO_COMPACT_STORE_KEY, value).catch(() => undefined)
