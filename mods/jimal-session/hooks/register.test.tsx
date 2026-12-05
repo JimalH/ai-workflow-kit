@@ -263,7 +263,10 @@ test('band: the week shows hours once less than a day is left', async ($, on) =>
   expect(await texts($)).toContain('19h')
 })
 
-test('band: Details folded draws no switch; unfolded, each is an On/Off button, and Keep warm and Auto-handoff exclude each other', async ($, on) => {
+// Fix English starts on by default (0.14.1); these tests are about the band with it off.
+const OFF = { options: { fixEnglish: 'off' } }
+
+test('band: Details folded draws no switch; unfolded, each is an On/Off button, and Keep warm and Auto-handoff exclude each other', OFF, async ($, on) => {
   const { world } = await session($, on)
   expect(await stateOf($, 'keep-warm')).toBeNull()
   expect(await texts($)).toContain('Details ▾')
@@ -381,7 +384,7 @@ test('compaction: the marked one is answered with the note, any other goes on', 
   expect(world.compacts).toEqual(['keep the API notes'])
 })
 
-test('band: a narrow window drops the figures one by one, the buttons stay', async ($, on) => {
+test('band: a narrow window drops the figures one by one, the buttons stay', OFF, async ($, on) => {
   await session($, on)
   const shownAt = async (bodyColumns: number) => {
     const ui = await $.ui.mount({ plugin: 'jimal-session', surface: 'desktop', component: 'AbovePrompt', props: { ...BAND_PROPS, bodyColumns } as never })
@@ -961,7 +964,7 @@ test('auto-compact: off by default; compact_context then changes nothing, and sa
   expect(world.compacts).toHaveLength(0)
 })
 
-test('auto-compact: no small model judges a prompt; every typed prompt goes on as it is', async ($, on) => {
+test('auto-compact: no small model judges a prompt; every typed prompt goes on as it is', OFF, async ($, on) => {
   const { world } = await session($, on, { compactOk: true, context: BIG, messages: WORK })
   await press($, 'auto-compact')
   await answer($)
@@ -1317,7 +1320,13 @@ test('options: a Fix English choice kept on the machine wins over the option', {
   expect(await stateOf($, 'fix-english')).toBe('off')
 })
 
-test('options: Fix English starts off by default, in a cloud session too', async ($, on) => {
+test('options: Fix English starts on by default, in a cloud session too', async ($, on) => {
+  await session($, on, { env: CLOUD })
+  await press($, 'details')
+  expect(await stateOf($, 'fix-english')).toBe('on')
+})
+
+test('options: fixEnglish off starts Fix English off', { options: { fixEnglish: 'off' } }, async ($, on) => {
   await session($, on, { env: CLOUD })
   await press($, 'details')
   expect(await stateOf($, 'fix-english')).toBe('off')

@@ -257,3 +257,7 @@ claude plugin install jimal-session --marketplace JimalH/ai-workflow-kit
 ## Changes (0.14.0)
 
 - A third start option, `fixEnglish` (`off` / `on`, `off` by default): with no choice saved from the band on this machine, Fix English starts as the option says. Set it to `on` to have Fix English in a cloud session, where there is no band to turn it on in. A choice saved from the band still wins.
+
+## Changes (0.14.1)
+
+- `fixEnglish` now defaults to `on`: with no choice saved from the band, Fix English starts on, in a cloud session too. Set the option to `off`, or turn it off in the band, to keep it off.
