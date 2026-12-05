@@ -253,3 +253,7 @@ claude plugin install jimal-session --marketplace JimalH/ai-workflow-kit
 
 - Cloud sessions: the mod checks where it runs (`hooks/where.ts`). Two options, `autoCompact` and `autoHandoff` (`auto` / `on` / `off`), set where those switches start when the machine has no choice saved from the band, as in a cloud session's fresh container; `auto` turns them on in a cloud session and leaves them off on your computer, as before. A choice saved from the band still wins.
 - In a cloud session the band does not ask about idle compaction, and the `usage` tool says when the host reports no usage limits there instead of waiting for a first answer.
+
+## Changes (0.14.0)
+
+- A third start option, `fixEnglish` (`off` / `on`, `off` by default): with no choice saved from the band on this machine, Fix English starts as the option says. Set it to `on` to have Fix English in a cloud session, where there is no band to turn it on in. A choice saved from the band still wins.

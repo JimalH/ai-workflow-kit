@@ -1162,13 +1162,18 @@ export const register: Register = (on, options) => {
     startedAt = await $.clock.now()
     // The prompt switches and the Details fold come back from the store.
     const keptPrompt = (await $.store.get(PROMPT_STORE_KEY).catch(() => undefined)) as Partial<PromptSwitches> | undefined
+    // Fix English with no choice saved here starts from its option (on / off, off by default):
+    // a cloud session has no band to turn it on in.
+    const fixEnglishAtStart = options?.fixEnglish === 'on'
     if (keptPrompt && typeof keptPrompt === 'object') {
       await update($, promptSwitches, () => ({
-        fixEnglish: keptPrompt.fixEnglish === true,
+        fixEnglish: typeof keptPrompt.fixEnglish === 'boolean' ? keptPrompt.fixEnglish : fixEnglishAtStart,
         inReply: keptPrompt.inReply !== false,
         inPane: keptPrompt.inPane !== false,
         shapePrompt: keptPrompt.shapePrompt === true,
       }))
+    } else if (fixEnglishAtStart) {
+      await update($, promptSwitches, prev => ({ ...prev, fixEnglish: true }))
     }
     const keptDetails = await $.store.get(DETAILS_STORE_KEY).catch(() => undefined)
     await update($, isDetailsOpen, () => keptDetails === true)

@@ -1302,3 +1302,23 @@ test('details: Session and Plugins stand in one column, Prompt beside it', async
   expect(inside).toContain('plugins-box')
   expect(inside).not.toContain('prompt-box')
 })
+
+test('options: fixEnglish on starts Fix English on where nothing is kept', { options: { fixEnglish: 'on' } }, async ($, on) => {
+  const { world } = await session($, on, { env: CLOUD })
+  await press($, 'details')
+  expect(await stateOf($, 'fix-english')).toBe('on')
+  await press($, 'fix-english')
+  expect(world.store.prompt).toEqual({ fixEnglish: false, inReply: true, inPane: true, shapePrompt: false })
+})
+
+test('options: a Fix English choice kept on the machine wins over the option', { options: { fixEnglish: 'on' } }, async ($, on) => {
+  await session($, on, { store: { prompt: { fixEnglish: false, inReply: true, inPane: true, shapePrompt: false } } })
+  await press($, 'details')
+  expect(await stateOf($, 'fix-english')).toBe('off')
+})
+
+test('options: Fix English starts off by default, in a cloud session too', async ($, on) => {
+  await session($, on, { env: CLOUD })
+  await press($, 'details')
+  expect(await stateOf($, 'fix-english')).toBe('off')
+})
