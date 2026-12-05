@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 
 const PLUGIN = 'jimal-progress'
 const PROGRESS = 'mcp__jimal-progress__progress'
@@ -73,3 +73,32 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(started).toMatchObject({ result: 'ok: Tasks 0/3' })
   })
 }
+
+// A cloud session has no band or pane: the bar's tools stay out of the tool list there.
+test('cloud: the progress and step tools are not offered, and /agents-info says why', async ($, on) => {
+  mock.env(on, { CLAUDE_CODE_REMOTE: 'true' })
+  const tools: string[] = []
+  on('tool.register', (_$, e) => {
+    tools.push(e.name)
+    return { value: undefined } as never
+  })
+  on('command.register', () => ({ value: undefined }) as never)
+  on('session.start', async () => ({ cwd: '/repo' }) as never)
+  await $.session.start({ cwd: '/repo', surface: null, isInteractive: false } as never)
+  expect(tools).toEqual([])
+  const r = await $.command.run({ command: 'agents-info', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } } as never)
+  expect(JSON.stringify(r)).toContain('off in a cloud session')
+})
+
+test('local: both tools are offered as before', async ($, on) => {
+  mock.env(on, { HOME: '/home/k' })
+  const tools: string[] = []
+  on('tool.register', (_$, e) => {
+    tools.push(e.name)
+    return { value: undefined } as never
+  })
+  on('command.register', () => ({ value: undefined }) as never)
+  on('session.start', async () => ({ cwd: '/repo' }) as never)
+  await $.session.start({ cwd: '/repo', surface: null, isInteractive: false } as never)
+  expect(tools).toEqual(['progress', 'step'])
+})

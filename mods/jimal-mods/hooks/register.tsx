@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Available, Catalog, Installed, Marketplace, View } from '../types'
+import { isCloudSession } from './where'
 
 const catalog = atom({ plugin: 'jimal-mods', key: 'catalog' } as const, {
   installed: [],
@@ -199,7 +200,11 @@ export const register: Register = on => {
     return started
   })
 
+  // A cloud session (see where.ts) has no pane to draw the panel in, and what it would
+  // install there goes with the container: plugins reach cloud sessions through the account.
   on('command.run', { command: 'mods' }, async $ => {
+    if (await isCloudSession($))
+      return { text: 'The plugins & mods panel is off in a cloud session: there is no pane there, and an install would go with the container. Cloud sessions load the plugins added to your claude.ai account (claude.ai/customize/plugins).' }
     const isOpen = await togglePane($)
     return { text: isOpen ? 'Plugins & mods panel opened.' : 'Plugins & mods panel closed.' }
   })

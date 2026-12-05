@@ -35,11 +35,11 @@ type World = {
 async function session(
   $: Engine,
   on: On,
-  opts: { fork?: string; forkReason?: string; skill?: string; weekLeftMs?: number; noUsage?: boolean; weekOnly?: boolean; context?: Record<string, unknown>; cost?: { usd: number }; settings?: Record<string, unknown>; store?: Record<string, unknown>; files?: Record<string, string>; run?: (argv: string[]) => Partial<{ exitCode: number; stdout: string; stderr: string }> | undefined; reply?: string | ((prompt: string, system: string) => string); fail?: boolean; delayMs?: number; coldFork?: boolean; compactOk?: boolean; messages?: { role: string; text: string }[]; refusePluginPrompt?: boolean; refuseFill?: boolean; turnDuringFork?: boolean; desktopCompact?: boolean } = {},
+  opts: { fork?: string; forkReason?: string; skill?: string; weekLeftMs?: number; noUsage?: boolean; weekOnly?: boolean; context?: Record<string, unknown>; cost?: { usd: number }; settings?: Record<string, unknown>; store?: Record<string, unknown>; files?: Record<string, string>; run?: (argv: string[]) => Partial<{ exitCode: number; stdout: string; stderr: string }> | undefined; reply?: string | ((prompt: string, system: string) => string); fail?: boolean; delayMs?: number; coldFork?: boolean; compactOk?: boolean; messages?: { role: string; text: string }[]; refusePluginPrompt?: boolean; refuseFill?: boolean; turnDuringFork?: boolean; desktopCompact?: boolean; env?: Record<string, string> } = {},
 ) {
   const world: World = { forks: [], writes: { ...opts.files }, runs: [], compacts: [], toasts: [], store: { ...opts.store }, completions: [], opens: [], closes: [], submits: [], fills: [], appends: [], compacted: [], logs: [], compactArgs: [], messages: [...(opts.messages ?? [])] }
   const clock = mock.clock(on, { now: START })
-  mock.env(on, { USERPROFILE: 'C:\\Users\\me' })
+  mock.env(on, { USERPROFILE: 'C:\\Users\\me', ...opts.env })
   on('session.start', async () => ({ cwd: 'E:\\AI workflow' }) as never)
   on('session.root', () => ({ value: 'E:\\AI workflow' }) as never)
   on('session.cwd', () => ({ value: 'E:\\AI workflow' }) as never)
@@ -908,6 +908,45 @@ test('auto-handoff: a session starts with the switch as kept', async ($, on) => 
   await session($, on, { store: { autoHandoff: true } })
   await press($, 'details')
   expect(await stateOf($, 'auto-handoff')).toBe('on')
+})
+
+// A cloud session: its container starts with an empty store, and the options set the start.
+const CLOUD = { CLAUDE_CODE_REMOTE: 'true' }
+
+test('cloud: Auto-compact and Auto-handoff start on where nothing is kept', async ($, on) => {
+  await session($, on, { env: CLOUD })
+  await press($, 'details')
+  expect(await stateOf($, 'auto-compact')).toBe('on')
+  expect(await stateOf($, 'auto-handoff')).toBe('on')
+})
+
+test('cloud: a choice kept on the machine wins over the start the options give', async ($, on) => {
+  await session($, on, { env: CLOUD, store: { autoHandoff: false, autoCompact: false } })
+  await press($, 'details')
+  expect(await stateOf($, 'auto-compact')).toBe('off')
+  expect(await stateOf($, 'auto-handoff')).toBe('off')
+})
+
+test("options: off keeps a cloud session's switch off", { options: { autoCompact: 'off', autoHandoff: 'off' } }, async ($, on) => {
+  await session($, on, { env: CLOUD })
+  await press($, 'details')
+  expect(await stateOf($, 'auto-compact')).toBe('off')
+  expect(await stateOf($, 'auto-handoff')).toBe('off')
+})
+
+test('options: on starts the switch on here too, until the person turns it off', { options: { autoHandoff: 'on' } }, async ($, on) => {
+  const { world } = await session($, on)
+  await press($, 'details')
+  expect(await stateOf($, 'auto-handoff')).toBe('on')
+  expect(await stateOf($, 'auto-compact')).toBe('off')
+  await press($, 'auto-handoff')
+  expect(world.store.autoHandoff).toBe(false)
+})
+
+test('cloud: the usage tool says no limits are reported there, not that the first answer brings them', async ($, on) => {
+  await session($, on, { env: CLOUD, noUsage: true })
+  const text = String(((await $.tool.call({ tool: 'mcp__jimal-session__usage' } as never)) as { result: string }).result)
+  expect(text).toContain('none reported in this cloud session')
 })
 
 test('auto-compact: off by default; compact_context then changes nothing, and says so', async ($, on) => {

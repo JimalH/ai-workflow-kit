@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import type { AgentRun, Flow, Panel, Phase, PlannedTask, TaskStatus } from '../types'
+import { isCloudSession } from './where'
 
 const flow = atom({ plugin: 'jimal-progress', key: 'flow' } as const, null)
 const agents = atom({ plugin: 'jimal-progress', key: 'agents' } as const, [])
@@ -1033,10 +1034,23 @@ async function followPlan<R extends { deny?: unknown; isError?: boolean }>(
   return ran
 }
 
+// A cloud session (see where.ts) has no band or pane to draw in: the `progress` and `step`
+// tools stay out of the model's tool list there, so no agent spends calls on a bar nobody
+// sees, and /agents-info says why. The task list is still followed, which costs nothing.
+let isCloud = false
+
 export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     lang = await detectLang($, options.language)
+    isCloud = await isCloudSession($)
+    if (isCloud) {
+      await $.command.register({
+        name: 'agents-info',
+        description: 'Show or hide the panel of subagents: running, finished and planned, with model, context, cost and time',
+      })
+      return started
+    }
     await $.tool.register({
       name: 'progress',
       description:
@@ -1112,6 +1126,7 @@ export const register: Register = (on, options) => {
   })
 
   on('command.run', { command: 'agents-info' }, async ($, e) => {
+    if (isCloud) return { text: 'The agents panel is off in a cloud session: there is no pane there to show it in.' }
     // `/agents-info open` opens the panel, or brings it forward from behind another tab, without toggling it.
     if ((e.args ?? '').trim() === 'open') {
       const at = await $.clock.now()
@@ -1197,7 +1212,8 @@ export const register: Register = (on, options) => {
   on('agent.spawn', async ($, e, next) => {
     // Every subagent is told to report its steps, so the panel and the task rows get a bar
     // without the parent writing it into each brief; one that already names the tool is left alone.
-    const isUnbriefed = !e.prompt.includes(STEP_TOOL)
+    // Not in a cloud session, where the tool is not offered.
+    const isUnbriefed = !isCloud && !e.prompt.includes(STEP_TOOL)
     const started = await next(isUnbriefed ? { ...e, prompt: e.prompt + STEP_BRIEF } : e)
     if (started.deny !== undefined) return started
 
@@ -1222,6 +1238,7 @@ export const register: Register = (on, options) => {
       return [...list.filter(a => a.id !== run.id), run].slice(-200)
     })
     await update($, now, () => at)
+    if (isCloud) return started
     if (e.subagentType.startsWith('savvy-')) {
       const f = await read($, flow)
       await autoOpen($, f && !f.isFinished ? f.title : 'savvy-flow')

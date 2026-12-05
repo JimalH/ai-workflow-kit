@@ -2,6 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren, SessionMessage } from 'claude-code'
 
 import type { Check, Handoff, Note, PluginUpdate, PromptSwitches, RateWindow, Segment } from '../types'
+import { isCloudSession, whereOption } from './where'
+import type { Where as StartOption } from './where'
 
 const expiresAt = atom({ plugin: 'jimal-session', key: 'expiresAt' } as const, null as number | null)
 const isBusy = atom({ plugin: 'jimal-session', key: 'isBusy' } as const, false)
@@ -1123,6 +1125,7 @@ const usageReport = async ($: EngineInterface): Promise<string> => {
   const limits = fresh?.rateLimits?.length ? fresh.rateLimits : await read($, rateLimits)
   const lines: string[] = []
   if (limits.length) for (const w of limits) lines.push(windowLine(w, at))
+  else if (isCloud) lines.push('Usage limits: none reported in this cloud session; claude.ai → Settings → Usage shows them.')
   else lines.push('Usage limits: no reading yet (the first answer of the session brings one).')
   const expires = await read($, expiresAt)
   const left = expires === null ? null : expires - at
@@ -1140,9 +1143,19 @@ const usageReport = async ($: EngineInterface): Promise<string> => {
   return lines.join('\n')
 }
 
-export const register: Register = on => {
+// A cloud session (see where.ts): its container starts with an empty plugin store, so the
+// switches it keeps per machine start from the options below, and nothing asks through a band.
+let isCloud = false
+
+// A switch's value at the start: the choice saved on this machine wins; else the option,
+// whose auto turns it on in a cloud session and leaves it off here, as before.
+const startValue = (kept: unknown, option: StartOption): boolean =>
+  typeof kept === 'boolean' ? kept : option === 'auto' ? isCloud : option === 'on'
+
+export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
+    isCloud = await isCloudSession($)
     const { rateLimits: limits } = await $.session.usage().catch(() => ({ rateLimits: [] as RateWindow[] }))
     await keepLimits($, limits)
     await pruneNotes($).catch(() => undefined)
@@ -1160,9 +1173,9 @@ export const register: Register = on => {
     const keptDetails = await $.store.get(DETAILS_STORE_KEY).catch(() => undefined)
     await update($, isDetailsOpen, () => keptDetails === true)
     const keptCompact = await $.store.get(AUTO_COMPACT_STORE_KEY).catch(() => undefined)
-    await update($, autoCompact, () => keptCompact === true)
+    await update($, autoCompact, () => startValue(keptCompact, whereOption(options?.autoCompact)))
     const keptHandoff = await $.store.get(AUTO_HANDOFF_STORE_KEY).catch(() => undefined)
-    await update($, autoHandoff, () => keptHandoff === true)
+    await update($, autoHandoff, () => startValue(keptHandoff, whereOption(options?.autoHandoff)))
     const keptUpdate = (await $.store.get(UPDATE_STORE_KEY).catch(() => undefined)) as Partial<PluginUpdate> | undefined
     if (keptUpdate && typeof keptUpdate === 'object') {
       await update($, pluginUpdate, () => ({
@@ -1179,7 +1192,8 @@ export const register: Register = on => {
     // Asked once per machine: the answer is kept in the plugin store; a setting already off needs no question.
     const settings = (await $.settings.read().catch(() => ({}))) as Record<string, unknown>
     const choice = await $.store.get('idleCompaction').catch(() => undefined)
-    await update($, idleAsk, () => settings.idleCompaction !== false && choice === undefined)
+    // Not in a cloud session: no band there to ask in, and its settings file goes with the container.
+    await update($, idleAsk, () => !isCloud && settings.idleCompaction !== false && choice === undefined)
     await $.tool.register({
       name: USAGE_TOOL,
       description:

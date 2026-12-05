@@ -118,3 +118,24 @@ test('panel: a marketplace lists what is not installed yet, and installs it', as
   expect(runs.some(a => a.join(' ') === 'claude plugin install jimal-session@ai-workflow-kit --scope user')).toBe(true)
 })
 
+
+test('cloud: /mods says the panel is off there and runs no plugin command', async ($, on) => {
+  mock.env(on, { CLAUDE_CODE_REMOTE: 'true' })
+  const runs: string[][] = []
+  on('process.run', (_$, e) => {
+    runs.push([...(e as { argv: string[] }).argv])
+    return { value: { exitCode: 0, stdout: '[]', stderr: '' } } as never
+  })
+  const opened: string[] = []
+  on('ui.open', (_$, e) => {
+    opened.push((e as { id: string }).id)
+    return { value: { isPlaced: true } } as never
+  })
+  on('command.register', () => ({ value: undefined }) as never)
+  on('session.start', async () => ({ cwd: '/repo' }) as never)
+  await $.session.start({ cwd: '/repo' } as never)
+  const r = await $.command.run({ command: 'mods', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } } as never)
+  expect(JSON.stringify(r)).toContain('off in a cloud session')
+  expect(opened).toEqual([])
+  expect(runs).toEqual([])
+})

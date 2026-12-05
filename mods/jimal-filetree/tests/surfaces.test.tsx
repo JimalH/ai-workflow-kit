@@ -873,6 +873,28 @@ test('in the desktop app /filetree opens the pane without the terminal layout ch
   expect(opens.at(-1)).toMatchObject({ id: 'jimal-filetree', focus: true })
 })
 
+test('cloud session: the mod stays idle (no scan, no pane, no plan tool) and /filetree says why', { timeoutMs: 20_000 }, async ($, on) => {
+  const ran: Ran = []
+  const root = '/home/user/repo'
+  const clock = world(on, { os: 'linux', env: { HOME: '/root', CLAUDE_CODE_REMOTE: 'true' }, cwd: root, top: root, dirs: { [root]: [['a.txt', 'file']] }, status: '', numstat: '' }, ran)
+  const tools: string[] = []
+  on('tool.register', (_$, e) => {
+    tools.push(e.name)
+    return { value: undefined } as never
+  })
+  const before = opens.length
+  await $.session.start({ cwd: root, surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  await $.tool.call({ tool: 'Bash', command: 'echo hi > a.txt' })
+  await clock.settle()
+  await clock.advance(60_000)
+  expect(ran.filter(a => a[0] !== 'toast')).toEqual([])
+  expect(opens.length).toBe(before)
+  expect(tools).not.toContain('plan_files')
+  const r = await $.command.run({ command: 'filetree', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 200 } })
+  expect(JSON.stringify(r)).toContain('off in a cloud session')
+})
+
 const shimmer = (name: string, tone: string) => `"t":${JSON.stringify(name)},"sh":"${tone}"`
 const fullscreen = (args: string) => ({ command: 'filetree', args, origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 200 } }) satisfies CommandRunInput
 

@@ -39,6 +39,14 @@ In the desktop app (where `/plugin` does not run): click **+** next to the promp
 
 Update an installed mod after a new version is pushed: `claude plugin update <mod-name>`, then `/reload-plugins`.
 
+## Cloud sessions
+
+The same code runs on your own computer and in a cloud session (Claude Code on the web, a cloud thread of a claude.ai Project). Each mod checks where it runs when a session starts (`hooks/where.ts`: `CLAUDE_CODE_REMOTE`, else the engine's `isHosted`) and turns on only what works there.
+
+- **Loading.** A cloud session does not read your `~/.claude`, and in a session Anthropic hosts, a repository's `.claude/settings.json` does not add marketplaces (`extraKnownMarketplaces`) either. Add the marketplace `JimalH/ai-workflow-kit` and the mods to your claude.ai account at claude.ai/customize/plugins; new cloud sessions and threads load them, a repository cloned or not. A thread run on your own computer (Remote Control) uses that computer's install.
+- **What runs there.** No pane or band is drawn there, so jimal-filetree stays idle (no scans, no plan tool or rule), jimal-progress does not offer its `progress` and `step` tools, and `/filetree`, `/agents-info` and `/mods` say why. jimal-session keeps working: the `usage` and `compact_context` tools, Auto-compact, Auto-handoff, `/handoff-now`.
+- **Switches.** The container starts with an empty plugin store each time, so a switch saved from the band is not there. jimal-session's options `autoCompact` and `autoHandoff` set where they start; their default `auto` turns both on in a cloud session and leaves them off on your computer (a choice saved from the band still wins there).
+
 ## Add a new mod
 
 1. In Claude Code, load the built-in `plugin-authoring` skill (`/plugin-authoring`) first: it has this build's API types, examples, and hot-reloads the mod in the session so it can be tried before it lands here. When it works, copy its folder to `mods/<mod-name>/` (without `.claude-plugin/types/`, which the engine generates). Without the skill, copy `mods/_template/` to `mods/<mod-name>/` and follow its README.

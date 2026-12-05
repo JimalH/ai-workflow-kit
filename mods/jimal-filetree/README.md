@@ -35,6 +35,10 @@ Disable the original `filetree` if it is installed: both register `/filetree`.
 
 Needs Claude Code 2.1.306+; in the terminal, the fullscreen layout (`/tui fullscreen`) and at least 110 columns.
 
+## Cloud sessions
+
+In a cloud session (Claude Code on the web, a cloud thread of a claude.ai Project) there is no pane to draw the tree in, so the mod stays idle: no tree scan, git polling or file watching, no `plan_files` tool or plan rule, and `/filetree` says why. On your computer nothing changes.
+
 ## Origin
 
 - Upstream: https://github.com/data-goblin/claude-code-filetree (root of the repository)

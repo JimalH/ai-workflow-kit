@@ -33,6 +33,10 @@ Cost is a rough estimate from token counts and a built-in price table (`PRICES` 
 { "pluginConfigs": { "jimal-progress": { "options": { "autoOpen": "any" } } } }
 ```
 
+## Cloud sessions
+
+In a cloud session (Claude Code on the web, a cloud thread of a claude.ai Project) there is no band or pane to draw, so the `progress` and `step` tools are not offered, subagents are not asked to report steps, no panel opens, and `/agents-info` says why; the task list is still followed. On your computer nothing changes.
+
 ## Origin
 
 - Upstream: https://github.com/JohnnyVizz/claude-kit, path `plugins/savvy-progress`

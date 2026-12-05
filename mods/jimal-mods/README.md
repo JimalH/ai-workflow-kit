@@ -15,3 +15,7 @@ Everything goes through the `claude plugin` CLI on this machine, so the panel sh
 ```bash
 claude plugin install jimal-mods --marketplace JimalH/ai-workflow-kit
 ```
+
+## Cloud sessions
+
+In a cloud session (Claude Code on the web, a cloud thread of a claude.ai Project) `/mods` only says that the panel is off there: no pane can show, and an install would go with the container. Cloud sessions load the plugins added to your claude.ai account (claude.ai/customize/plugins).

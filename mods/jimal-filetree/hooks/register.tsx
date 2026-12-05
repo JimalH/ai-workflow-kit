@@ -14,6 +14,7 @@ import { boxLook, fitPixels, inkOn, over, paint, type PixelLook, png, readable, 
 import { CELL_PROBE, colorOf, GHOSTTY_ARGS, parseGhostty, type TermColors } from './term'
 import type { ZoneProps } from './zone'
 import { ADD_COLOR, DEL_COLOR, type Palette, parsePalette } from './palette'
+import { isCloudSession } from './where'
 import { CHEVRON_CLOSED, CHEVRON_OPEN, fileIcon, GIT_COLOR } from './icons'
 import {
   age,
@@ -138,6 +139,10 @@ let watchTimer: Timer | null = null
 const watchQueue = new Set<string>()
 const WATCH_MS = 150
 let noDock = false
+// A cloud session (see where.ts) has no pane to draw the tree in: the mod stays idle there,
+// with no tree scan, git polling, file watching or plan rule, and /filetree says why.
+let dormant = false
+const DORMANT_TEXT = 'The file tree is off in a cloud session: there is no pane there to show it in.'
 let home = ''
 let platform: Promise<'linux' | 'darwin' | 'win32'> | null = null
 let dirty: { root: string; files: Record<string, Change> } = { root: '', files: {} }
@@ -2025,8 +2030,10 @@ export const register: Register = (on, options) => {
   noDock = options?.start === 'off'
   splitAt = options?.split === 'top' ? 'top' : 'bottom'
   on('session.start', async ($, e, next) => {
-    cached ??= { ...emptyTree(''), ...(await $.state.get(TREE)).value }
+    dormant = await isCloudSession($)
     await $.command.register({ name: 'filetree', description: 'Show or hide the file tree; args: [path | open] (no path = cwd, open = never hide)' })
+    if (dormant) return next(e)
+    cached ??= { ...emptyTree(''), ...(await $.state.get(TREE)).value }
     // Held marks outlive a reload, their timers do not: arm them again (or clear them, late).
     await marksOf($).then(m => armMarks($, m)).catch(() => undefined)
     // The plan tool is this fork's extra: a host that refuses it still gets the tree.
@@ -2101,28 +2108,29 @@ export const register: Register = (on, options) => {
 
   on('prompt.compose', async ($, e, next) => {
     const composed = await next(e)
+    if (dormant) return composed
     return { sections: [...composed.sections, { id: 'jimal-filetree:plan-files', text: MARKS_RULE, scope: 'session' }] }
   })
 
   on('tool.call', { tool: PLAN_TOOL }, async ($, e, next) => {
     const ran = await next(e)
-    if (!e.agentId && ran.deny === undefined && ran.isError !== true) await followPlan($, e as unknown as PlanInput, false).catch(() => undefined)
+    if (!dormant && !e.agentId && ran.deny === undefined && ran.isError !== true) await followPlan($, e as unknown as PlanInput, false).catch(() => undefined)
     return ran
   })
   on('tool.call', { tool: TODO_TOOL }, async ($, e, next) => {
     const ran = await next(e)
-    if (!e.agentId && ran.deny === undefined && ran.isError !== true) await followPlan($, e as unknown as PlanInput, false).catch(() => undefined)
+    if (!dormant && !e.agentId && ran.deny === undefined && ran.isError !== true) await followPlan($, e as unknown as PlanInput, false).catch(() => undefined)
     return ran
   })
   on('tool.call', { tool: WRAP_UP_TOOL }, async ($, e, next) => {
     const ran = await next(e)
-    if (!e.agentId && ran.deny === undefined && ran.isError !== true) await followPlan($, {}, true).catch(() => undefined)
+    if (!dormant && !e.agentId && ran.deny === undefined && ran.isError !== true) await followPlan($, {}, true).catch(() => undefined)
     return ran
   })
 
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
-    if (e.agentId === undefined && !taskFromList && (await marksOf($)).isActive) {
+    if (!dormant && e.agentId === undefined && !taskFromList && (await marksOf($)).isActive) {
       const at = await $.clock.now()
       await setMarks($, m => finished(m, at))
     }
@@ -2136,6 +2144,7 @@ export const register: Register = (on, options) => {
   })
 
   on('command.run', { command: 'filetree' }, async ($, e) => {
+    if (dormant) return { text: DORMANT_TEXT }
     const given = (e.args ?? '').trim()
     if (!given && (await $.ui.panes().catch(() => [])).some(p => p.id === PANE && p.isShown)) {
       noDock = true
@@ -2155,6 +2164,7 @@ export const register: Register = (on, options) => {
   })
 
   on('tool.call', async ($, e, next) => {
+    if (dormant) return next(e)
     const tool: string = e.tool
     const shell = tool === 'Bash' || tool === 'PowerShell'
     if (e.tool !== 'Edit' && e.tool !== 'Write' && e.tool !== 'NotebookEdit' && !shell) return next(e)
@@ -2217,7 +2227,7 @@ export const register: Register = (on, options) => {
 
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
     const result = await next(e)
-    if (result.deny || result.isError || e.tool !== 'Read' || !showReads) return result
+    if (dormant || result.deny || result.isError || e.tool !== 'Read' || !showReads) return result
     void touched($, [posix(e.file_path)], 'purple', true)
     return result
   })
@@ -2225,7 +2235,7 @@ export const register: Register = (on, options) => {
   for (const tool of [/^Grep$/, /^Glob$/])
     on('tool.call', { tool }, async ($, e, next) => {
       const result = await next(e)
-      if (result.deny || result.isError || !showReads) return result
+      if (dormant || result.deny || result.isError || !showReads) return result
       const names = strings(has(result.result, 'filenames') ? result.result.filenames : undefined)
       if (names.length === 0) return result
       const cwd = await cwdOf($)
@@ -2313,7 +2323,7 @@ export const register: Register = (on, options) => {
       pictures.clear()
       await $.process.run(['sh', '-c', CLEAN, 'sh', dir], { timeoutMs: 10_000 }).catch(() => undefined)
     }
-    if (e.reason === 'clear' || e.reason === 'resume' || e.reason === 'other') $.clock.after(0, () => void settleRoot($))
+    if (!dormant && (e.reason === 'clear' || e.reason === 'resume' || e.reason === 'other')) $.clock.after(0, () => void settleRoot($))
     return result
   })
 
@@ -2340,6 +2350,7 @@ export const register: Register = (on, options) => {
   })
 
   on('prompt.submit', async ($, e, next) => {
+    if (dormant) return next(e)
     void settleBackground($, e.text)
     if (!(await followCwd($))) void sync($)
     const t = await get($)
