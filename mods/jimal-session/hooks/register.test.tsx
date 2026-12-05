@@ -892,6 +892,24 @@ const typePrompt = async ($: Engine, text: string, extra: Record<string, unknown
   (await $.prompt.submit({ text, origin: { kind: 'composer' }, ...extra } as never)) as { text: string; context?: string[]; drop?: string }
 const sentAgain = (world: World) => world.submits.filter(s => (s.origin as { kind?: string } | undefined)?.kind === 'plugin')
 
+test('auto-handoff: off by default; the person\'s switch is kept across sessions, Keep warm\'s turning it off is not', async ($, on) => {
+  const { world } = await session($, on)
+  await press($, 'details')
+  expect(await stateOf($, 'auto-handoff')).toBe('off')
+  await press($, 'auto-handoff')
+  expect(world.store.autoHandoff).toBe(true)
+  // Keep warm turns Auto-handoff off for this session; the kept choice stays on.
+  await press($, 'keep-warm')
+  expect(await stateOf($, 'auto-handoff')).toBe('off')
+  expect(world.store.autoHandoff).toBe(true)
+})
+
+test('auto-handoff: a session starts with the switch as kept', async ($, on) => {
+  await session($, on, { store: { autoHandoff: true } })
+  await press($, 'details')
+  expect(await stateOf($, 'auto-handoff')).toBe('on')
+})
+
 test('auto-compact: off by default; compact_context then changes nothing, and says so', async ($, on) => {
   const { clock, world } = await session($, on, { compactOk: true, context: BIG })
   await press($, 'details')

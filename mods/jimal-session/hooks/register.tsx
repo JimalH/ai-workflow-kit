@@ -1014,6 +1014,9 @@ const promptExtras = async ($: EngineInterface, text: string, where: Where): Pro
 
 const COMPACT_TOOL = 'compact_context'
 const AUTO_COMPACT_STORE_KEY = 'autoCompact'
+// Auto-handoff's switch as the person last set it, kept across sessions. Keep warm turning it
+// off (the two exclude each other) holds for this session only and is not stored.
+const AUTO_HANDOFF_STORE_KEY = 'autoHandoff'
 const COMPACT_LABEL = '◷ Auto-compact · writing note…'
 // The person's prompt that opened this turn, as it can be sent again: typed, as a new turn
 // (not over a running one), with no images (a plugin's prompt cannot carry them); else null.
@@ -1158,6 +1161,8 @@ export const register: Register = on => {
     await update($, isDetailsOpen, () => keptDetails === true)
     const keptCompact = await $.store.get(AUTO_COMPACT_STORE_KEY).catch(() => undefined)
     await update($, autoCompact, () => keptCompact === true)
+    const keptHandoff = await $.store.get(AUTO_HANDOFF_STORE_KEY).catch(() => undefined)
+    await update($, autoHandoff, () => keptHandoff === true)
     const keptUpdate = (await $.store.get(UPDATE_STORE_KEY).catch(() => undefined)) as Partial<PluginUpdate> | undefined
     if (keptUpdate && typeof keptUpdate === 'object') {
       await update($, pluginUpdate, () => ({
@@ -1676,7 +1681,8 @@ export const register: Register = on => {
             if (!isWarm) await update($, autoHandoff, () => false)
           }),
           row('auto-handoff', 'Auto-handoff', isAuto, async () => {
-            await update($, autoHandoff, v => !v)
+            const value = await update($, autoHandoff, v => !v)
+            await $.store.set(AUTO_HANDOFF_STORE_KEY, value).catch(() => undefined)
             if (!isAuto) {
               await update($, keepWarm, () => false)
               await update($, keepWarmUntil, () => null)
