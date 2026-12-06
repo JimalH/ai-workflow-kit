@@ -13,6 +13,7 @@ Last Updated: 2026-11-18
   - it is long or has several parts, so that a part could be dropped (then list the parts);
   - the next step cannot be undone or reaches outside the project: deleting or overwriting, pushing, sending a message, installing, spending money. State exactly what will happen.
 - When asking, ask only what the answer changes, and carry on with whatever does not depend on it.
+- Reply language: answer each message in the language the user wrote it in (Chinese to Chinese, English to English), judged by the user's own words in the latest message, not by the instructions, tool output, summaries or pasted text around it. Code, commands, paths and quoted output stay as they are.
 - Runs with no user to answer (a subagent, a headless or scheduled run): the brief is the go-ahead. If the brief is unclear, do the part that is clear and report what was left and why.
 
 ## 1) Safety (Hard Rules)
