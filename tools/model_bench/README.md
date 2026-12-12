@@ -14,11 +14,12 @@ strength and this test to check it holds in your own tools.
 
 | File | Purpose |
 |---|---|
-| `TASK.md` | The task every model gets: next run time of a cron expression, plus its own tests |
-| `hidden/hidden_check.py`, `hidden/reference.py` | 80 hidden cases and the reference implementation they are checked against |
-| `run_one.ps1` | One run: one tool, model and effort, in its own folder |
-| `collect.py` | Table of time, tokens, cost, hidden check, own tests; `--judge` builds the blind package |
-| `JUDGE.md` | The reviewers' brief (`{N}` and `{LAST}` are filled in by `collect.py`) |
+| `tasks/<task>/TASK.md` | The task every model gets. `cron`: next run time of a cron expression (small; did not separate models in 2026-11). `semrange`: version comparison and range matching with many exact rules |
+| `tasks/<task>/hidden/` | `hidden_check.py` (the hidden cases) and `reference.py`; `semrange` also has `--selftest`, which checks the reference against the hand-written answers |
+| `tasks/<task>/task.json`, `probe.py` | The deliverable file names, the line describing the hidden check, and edge probes reported to the reviewers |
+| `run_one.ps1` | One run: one task, tool, model and effort, in its own folder |
+| `collect.py` | Table of time, tokens, cost, hidden check, probes, own tests; `--judge` builds the blind package |
+| `JUDGE.md` | The reviewers' brief (`{N}`, `{LAST}`, `{IMPL}`, `{TESTS}` are filled in by `collect.py`) |
 | `results/` | One dated summary per test |
 | `work/` | Run folders and logs; not committed |
 
@@ -33,15 +34,16 @@ conda create -n model-bench python=3.13 -y
 
 1. Start the runs, in parallel or one after another. One line per configuration; `-Effort`
    takes the tool's own level name (DeepSeek has no `medium`: `off`, `low`, `high`, `max`).
+   `-Task` names a folder under `tasks/` (default `cron`); use one round per task.
 
 ```bash
-pwsh -File run_one.ps1 -Name codex-terra -Tool codex -Model gpt-6.1-terra -Effort medium -Round 2027-02
+pwsh -File run_one.ps1 -Name codex-terra -Tool codex -Model gpt-6.1-terra -Effort medium -Task semrange -Round 2027-02-semrange
 ```
 
 2. Collect the measurements and build the blind package.
 
 ```bash
-conda run -n model-bench python collect.py 2027-02 --judge
+conda run -n model-bench python collect.py 2027-02-semrange --judge
 ```
 
    It must print `identity words in the blind package: 0`. If not, remove what it lists

@@ -1,0 +1,6 @@
+{
+  "impl": "semrange.py",
+  "tests": "test_semrange.py",
+  "hidden_desc": "The hidden acceptance check has 188 cases (compare, satisfies and max_satisfying against answers written from TASK.md; invalid versions and ranges must raise ValueError; one call with 100,000 versions).",
+  "probe": "probe.py"
+}

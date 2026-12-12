@@ -5,6 +5,7 @@ param(
   [Parameter(Mandatory)] [ValidateSet('claude','codex','dsh')] [string]$Tool,
   [Parameter(Mandatory)] [string]$Model,
   [Parameter(Mandatory)] [string]$Effort,                                 # the tool's own level name
+  [string]$Task = 'cron',                                                 # a folder under tasks/
   [string]$Round = 'round1',
   [string]$Work = (Join-Path $PSScriptRoot 'work'),                       # not committed
   [string]$CondaEnv = 'model-bench',                                      # one env for every run
@@ -14,8 +15,10 @@ $ErrorActionPreference = 'Stop'
 $runDir = Join-Path $Work "$Round\runs\$Name"
 $logs = Join-Path $Work "$Round\logs"
 $patches = Join-Path $Work 'patches'
+$taskMd = Join-Path $PSScriptRoot "tasks\$Task\TASK.md"
+if (-not (Test-Path $taskMd)) { throw "no task '$Task' (expected $taskMd)" }
 New-Item -ItemType Directory -Force $runDir, $logs, $patches | Out-Null
-Copy-Item (Join-Path $PSScriptRoot 'TASK.md') $runDir -Force
+Copy-Item $taskMd $runDir -Force
 
 # Put the shared conda env first on PATH, so `python` is the same for every tool.
 $prefix = "$(& conda run -n $CondaEnv python -c "import sys; print(sys.prefix)" 2>$null | Where-Object { "$_".Trim() } | Select-Object -Last 1)".Trim()
@@ -48,7 +51,7 @@ switch ($Tool) {
 $code = $LASTEXITCODE
 $end = Get-Date
 $sec = [math]::Round(($end - $start).TotalSeconds, 1)
-[pscustomobject]@{ name = $Name; tool = $Tool; model = $Model; effort = $Effort; conda_env = $CondaEnv; exit = $code
+[pscustomobject]@{ name = $Name; task = $Task; tool = $Tool; model = $Model; effort = $Effort; conda_env = $CondaEnv; exit = $code
   start = $start.ToString('o'); end = $end.ToString('o'); seconds = $sec
 } | ConvertTo-Json | Set-Content (Join-Path $logs "$Name.meta.json") -Encoding utf8
 "$Name exit=$code seconds=$sec"

@@ -1,7 +1,7 @@
 # Model Map
 
-Last updated: 2026-11-18
-Next re-test due: by 2027-02 (every one to three months, or when a model is taken into use or retired)
+Last updated: 2026-12-13
+Next re-test due: by 2027-03 (every one to three months, or when a model is taken into use or retired)
 
 Which tool, model and reasoning effort fills each tier of the AI rules (Section 6, Model
 Assignment). The rules hold the principles; this file holds the names. Edit it whenever
@@ -18,7 +18,7 @@ needed; it does not change the rules version. A project's own mapping in
 | Routine implementation with a pinned spec (interfaces, allowed files and acceptance commands written in the brief) | dsh, alongside the row above | deepseek-flash | low | Claude Sonnet 5.5, medium |
 | Mechanical work: scaffolding, config, running tests and reporting | Claude Code (subagent) | Claude Haiku 5.5 | low | dsh, deepseek-flash, low |
 | Token-heavy bulk work; long unattended runs | dsh | deepseek-flash | low | Claude Haiku 5.5 |
-| Review of work written by a Claude model | Codex CLI | gpt-6.1-sol | medium | Claude Opus 5.5 (then not an independent review; say so) |
+| Review of work written by a Claude model | Codex CLI | gpt-6.3-astra | high | Claude Opus 5.5 (then not an independent review; say so) |
 | Review of work written by Codex or DeepSeek | Claude Code (subagent) | Claude Opus 5.5 | medium | Claude Sonnet 5.5 |
 
 DeepSeek as implementer (the user's decision, 2026-11-18, after the two-task trial under
@@ -30,6 +30,17 @@ Evidence): `deepseek-flash` takes implementation work next to Claude Sonnet, on 
 - Its work is reviewed by a model from another vendor (the "Review of work written by Codex
   or DeepSeek" row), and its report is checked ("Verify always" below).
 - A brief with open decisions, or work that needs judgement about intent, goes to Sonnet.
+
+Review, then fix (2026-12-12 trial under Evidence):
+
+- The fix is made by a fresh session of the Implementer, given the review and the work, not
+  by continuing the session that wrote it. Every reviewed line in the trial ended better than
+  the unreviewed draft, and nothing that passed broke.
+- `gpt-6.3-astra` at `high` was the stronger reviewer: about 4 minutes and $1 a review, with
+  11 to 12 findings each carrying an input that reproduces it. Claude Fable 5.2 took 11 to
+  23 minutes and about $4.50 for 5 findings each. Fable stays off review work.
+- On Codex work an extra review by a fresh Codex session is cheap and found the most in the
+  trial; it is in addition to the cross-vendor review, not in place of it (Section 6).
 
 Not used:
 
@@ -58,11 +69,11 @@ Verify always (the report is never accepted without the Coordinator's own checks
 | Tool | Command |
 |---|---|
 | Claude Code | `claude -p "<task>" --model <id> --effort <level> --output-format json --permission-mode acceptEdits --allowedTools ...` (allow only the tools the task needs) |
-| Codex CLI | `codex exec --json -m <id> -c model_reasoning_effort=<level> -c approval_policy=never -s workspace-write -C <DIR> "<task>"`; a review uses `-s read-only` |
+| Codex CLI | `codex exec --json -m <id> -c model_reasoning_effort=<level> -c approval_policy=never -s workspace-write -C <DIR> "<task>"`; a review uses `-s read-only`; add `-c memories.use_memories=false -c memories.generate_memories=false` when the run must not recall earlier sessions (reviews, fixes) |
 | dsh | `dsh headless --json --approval-policy never --patch <patch.yml> "<task>"`, started in `<DIR>`; the patch sets `model` and `reasoningEffort` on the `agent-default-model` entry; continue a session with `--session-id <id>` |
 
 - Model ids: `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`,
-  `gpt-6.1-sol`, `gpt-6.1-terra`, `deepseek-flash`.
+  `gpt-6.3-astra`, `gpt-6.2-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `deepseek-flash`.
 - All three read a global instruction file that points to the AI rules: `~/.claude/CLAUDE.md`,
   `~/.codex/AGENTS.md`, `~/.dsh/AGENTS.md`. Project rules go in `AGENTS.md` at the project
   root (dsh also reads `CLAUDE.md`; Codex does not by default).
@@ -109,11 +120,13 @@ Found and tested on PC1, 2026-11-18, dsh 0.2.2-rc.1; not re-tested on the other 
 
 ## Prices (USD per 1M tokens)
 
-Read 2026-11-17. Subscriptions are not billed this way; the figures show what the same
+Read 2026-11-17 (Astra rows 2026-12-12). Subscriptions are not billed this way; the figures show what the same
 tokens would cost through the API.
 
 | Model | Input | Cached input | Output | Source |
 |---|---|---|---|---|
+| gpt-6.3-astra | 8.00 | 0.40 | 40.00 | https://developers.openai.com/api/docs/pricing |
+| gpt-6.2-astra | 8.00 | 0.40 | 40.00 | same |
 | gpt-6.1-sol | 2.00 | 0.10 | 10.00 | https://developers.openai.com/api/docs/pricing (standard tier, up to 272K input) |
 | gpt-6.1-terra | 1.00 | 0.05 | 5.00 | same |
 | deepseek-flash | 0.15 | 0.003 | 0.60 | https://api-docs.deepseek.com/quick_start/pricing (off-peak; peak is double, Mon-Fri 01:00-04:00 and 06:00-10:00 UTC) |
@@ -149,6 +162,20 @@ The kit's own test (`tools/model_bench/`, results in `tools/model_bench/results/
   model's work 9 and 10 where the other reviewer gave 7. Hence "review crosses vendors".
 - Limits of this evidence: one task, one run each; the same model's score moved by one to
   two points between rounds.
+
+- 2026-12-12, two harder tasks (`cron`, `semrange`), Fable 5.2, Opus 5.5, `gpt-6.3-astra` and
+  `gpt-6.2-astra` at `low` and `high` (`results/2026-12-12.md`). All passed the hidden checks.
+  Average quality: Fable `high` 9.7, `gpt-6.3-astra` `high` 8.7, `gpt-6.2-astra` `high` 8.4,
+  Opus `high` 8.1; Opus `low` last (4.4) with real bugs. Fable `high` cost about four times
+  `gpt-6.3-astra` `high`. The Astra reviewer again scored Codex work 1 to 3 points higher
+  than the Fable reviewer did.
+- 2026-12-12, solo vs self-review vs cross-review (`results/2026-12-12-flow.md`): one harder
+  task (spreadsheet formula engine), Fable 5.2 and `gpt-6.3-astra` at `high`, each draft
+  delivered as is, reviewed by the same model, or reviewed by the other, then fixed by a fresh
+  session. All six passed the hidden check; review-derived stress cases and two blind judges
+  separated them. Both judges ranked Astra reviewed by Astra first ($3.36 in all, no call over
+  the time limit); the Astra-reviewed lines were the two most robust; the Fable lines cost $9
+  to $21. One task, one run per line.
 
 Trial on real work (2026-11-18, the MQL5 project; run and reported by the PC1 session, not
 part of `tools/model_bench/`):

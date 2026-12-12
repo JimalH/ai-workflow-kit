@@ -1,0 +1,6 @@
+{
+  "impl": "sheet.py",
+  "tests": "test_sheet.py",
+  "hidden_desc": "The hidden acceptance check has 221 cases (literals, addresses, operators, conversions, functions, ranges, errors, cycles and recalculation, each a short script on a fresh sheet; syntax errors that must raise ValueError; four speed cases with 20,000-cell sheets).",
+  "probe": ""
+}

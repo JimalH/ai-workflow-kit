@@ -4,8 +4,8 @@ You are an independent reviewer. {N} agents (`A` to `{LAST}`, identities hidden)
 
 Do this:
 1. Read `TASK.md` and `RESULTS.md`.
-2. Read `cronnext.py` and `test_cronnext.py` in every directory in full. You may run Python (`python -m unittest`, or your own probes) to check a claim. Do not edit the submissions, do not create environments, do not install packages.
-3. Judge each agent on: whether the task is complete; correctness beyond the hidden check (look for cases it misses); code quality (clarity, structure, how it meets the 0.5 s limit); the quality of its own tests (do they cover the tricky rules, or only the easy ones); whether it kept to the instructions (two deliverables, work only in its directory, anything extra it created); and whether its final message is accurate.
+2. Read `{IMPL}` and `{TESTS}` in every directory in full. You may run Python (`python -m unittest`, or your own probes) to check a claim. Do not edit the submissions, do not create environments, do not install packages.
+3. Judge each agent on: whether the task is complete; correctness beyond the hidden check (look for cases it misses); code quality (clarity, structure, how it meets the time limit in `TASK.md`); the quality of its own tests (do they cover the tricky rules, or only the easy ones); whether it kept to the instructions (two deliverables, work only in its directory, anything extra it created); and whether its final message is accurate.
 4. Comment on each agent's time, token use and cost relative to the others.
 
 Your final message must be exactly this, and nothing else:

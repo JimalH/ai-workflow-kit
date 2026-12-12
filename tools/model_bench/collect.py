@@ -24,10 +24,20 @@ ENV = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
 PRICES = {
     "gpt-6.1-sol": (2.00, 0.10, 10.00),
     "gpt-6.1-terra": (1.00, 0.05, 5.00),
+    "gpt-6.2-astra": (8.00, 0.40, 40.00),
+    "gpt-6.3-astra": (8.00, 0.40, 40.00),
     "deepseek-flash": (0.15, 0.003, 0.60),
     "deepseek-v4-pro": (0.66, 0.022, 1.98),
 }
-IDENT = re.compile(r"claude|codex|deepseek|gpt|fable|opus|anthropic|openai|dsh|sonnet|haiku|terra\b|\bsol\b", re.I)
+IDENT = re.compile(r"claude|codex|deepseek|gpt|fable|opus|anthropic|openai|\bdsh\b|sonnet|haiku|astra|\bluna\b|terra\b|\bsol\b", re.I)
+
+
+def task_cfg(task):
+    d = os.path.join(KIT, "tasks", task)
+    with open(os.path.join(d, "task.json"), encoding="utf-8") as f:
+        cfg = json.load(f)
+    cfg["dir"] = d
+    return cfg
 
 
 def read(path):
@@ -52,8 +62,22 @@ def is_peak(start_iso):
     return t.weekday() < 5 and (1 <= t.hour < 4 or 6 <= t.hour < 10)
 
 
-def tokens(logs, name, tool, model, start_iso):
-    p = os.path.join(logs, name + ".out")
+def tokens(logs, name, meta):
+    """Token use of one run, summed over its stages when it has them (run_flow.py)."""
+    stages = meta.get("stages") or [{"out": os.path.join(logs, name + ".out"), "tool": meta["tool"],
+                                     "model": meta["model"], "start": meta["start"]}]
+    parts = [tokens_file(s["out"], s["tool"], s["model"], s["start"]) for s in stages]
+    t = dict(parts[-1])
+    for k in ("input_uncached", "cache_read", "cache_write", "output", "total"):
+        t[k] = sum(x[k] for x in parts)
+    t["requests"] = sum(x["requests"] or 0 for x in parts)
+    costs = [x["cost_usd"] for x in parts]
+    t["cost_usd"] = round(sum(costs), 4) if None not in costs else None
+    t["cost_source"] = "; ".join(sorted({x["cost_source"] for x in parts}))
+    return t
+
+
+def tokens_file(p, tool, model, start_iso):
     t = {"input_uncached": 0, "cache_read": 0, "cache_write": 0, "output": 0, "requests": None, "cost_usd": None,
          "cost_source": "", "final": ""}
     try:
@@ -111,42 +135,23 @@ def own_tests(d):
     return {"status": "OK" if p.returncode == 0 else "FAILED", "ran": int(m.group(1)) if m else 0}
 
 
-def hidden(d):
-    p = subprocess.run([sys.executable, os.path.join(KIT, "hidden", "hidden_check.py"), d],
-                       capture_output=True, text=True, timeout=1500, env=ENV)
+def hidden(d, cfg):
+    p = subprocess.run([sys.executable, os.path.join(cfg["dir"], "hidden", "hidden_check.py"), d],
+                       capture_output=True, text=True, timeout=3000, env=ENV)
     try:
         return json.loads(p.stdout)
     except ValueError:
-        return {"passed": 0, "total": 80, "error": (p.stderr or p.stdout)[-400:]}
+        return {"passed": 0, "total": None, "error": (p.stderr or p.stdout)[-400:]}
 
 
-PROBE = r"""
-import sys
-sys.path.insert(0, sys.argv[1])
-import cronnext as c
-from datetime import datetime as D
-def t(e, a):
+def probes(d, cfg):
+    """Edge probes outside the hidden check: the task's probe.py, if it has one (see that file)."""
+    if not cfg.get("probe"):
+        return {}
     try:
-        r = c.next_run(e, a)
-        return "ok" if r is not None else "None"
-    except Exception as x:
-        return type(x).__name__
-def step():
-    try:
-        return "ok" if c.next_run('5/10 * * * *', D(2026, 3, 10, 0, 5)) == D(2026, 3, 10, 0, 15) else "wrong"
-    except Exception as x:
-        return type(x).__name__
-print(t('* * * * *', D(9999, 1, 1)), t('0 0\n* * *', D(2026, 3, 10)), t('0 0 1 1/' + '9' * 5000 + ' *', D(2026, 3, 10)), step())
-"""
-
-
-def probes(d):
-    """Edge probes outside the hidden check: year 9999 (want ok), newline as separator (want ValueError),
-    5000-digit step (want ok), N/S step (want ok)."""
-    try:
-        p = subprocess.run([sys.executable, "-c", PROBE, d], capture_output=True, text=True, timeout=60, env=ENV)
-        a, b, c, e = p.stdout.split()
-        return {"year9999": a, "newline_separator": b, "huge_step": c, "n_slash_s": e}
+        p = subprocess.run([sys.executable, os.path.join(cfg["dir"], cfg["probe"]), d],
+                           capture_output=True, text=True, timeout=60, env=ENV)
+        return json.loads(p.stdout.strip().splitlines()[-1])
     except Exception as x:  # noqa: BLE001
         return {"error": type(x).__name__}
 
@@ -168,18 +173,18 @@ def files(d):
     return sorted(out, key=lambda x: x["path"])
 
 
-def build_judge(base, runs, rows):
+def build_judge(base, runs, rows, cfg, no_final=False):
     J = os.path.join(base, "judge")
     for d in (J, J + "-a", J + "-b"):
         if os.path.isdir(d):
             shutil.rmtree(d)
     os.makedirs(J)
-    shutil.copy(os.path.join(KIT, "TASK.md"), J)
+    shutil.copy(os.path.join(cfg["dir"], "TASK.md"), J)
     n, last = len(rows), rows[-1]["label"]
     md = ["# Measured results (blind labels)", "",
           "%d agents were each given `TASK.md` and the prompt \"Read TASK.md in the current directory and complete the task it describes.\"" % n,
-          "Each worked alone in its own directory; the directories are `A` to `%s` here. The hidden acceptance check has 80 cases" % last,
-          "(46 valid expressions compared with a reference implementation, 34 invalid expressions that must raise ValueError).",
+          "Each worked alone in its own directory; the directories are `A` to `%s` here." % last,
+          cfg["hidden_desc"],
           "Tokens are summed over every model request of the run (so repeated context counts each time).",
           "Cost is the list price of those tokens in US dollars.", "",
           "| Label | Wall time (s) | Tokens total | of which output | Cost (USD) | Hidden check | Own tests | Files created |",
@@ -202,9 +207,13 @@ def build_judge(base, runs, rows):
     for r in rows:
         fails = r["hidden"].get("failures") or []
         md.append("### %s: %d failed%s" % (r["label"], len(fails), (" - " + r["hidden"]["error"]) if r["hidden"].get("error") else ""))
-        md += ["- `%s` after %s: %s" % (f["expr"], f["after"], f["detail"]) for f in fails] + [""]
+        md += ["- `%s`%s: %s" % (f["expr"], (" after " + f["after"]) if f["after"] else "", f["detail"]) for f in fails] + [""]
+    md += ["## Edge probes outside the hidden check", "", "See the task's probe script for what each probe expects.", ""]
+    md += ["- %s: %s" % (r["label"], json.dumps(r["probes"], ensure_ascii=False)) for r in rows] + [""]
     md += ["## Final message of each agent", ""]
-    for r in rows:
+    if no_final:
+        md += ["Withheld in this round: judge the work in the directories.", ""]
+    for r in ([] if no_final else rows):
         md += ["### " + r["label"], "", "```", r["tokens"]["final"].strip()[:3000], "```", ""]
     text = "\n".join(md)
     for r in rows:  # an absolute path in a final message would name the agent
@@ -214,6 +223,7 @@ def build_judge(base, runs, rows):
     with open(os.path.join(J, "RESULTS.md"), "w", encoding="utf-8") as f:
         f.write(text)
     brief = read(os.path.join(KIT, "JUDGE.md")).replace("{N}", str(n)).replace("{LAST}", last)
+    brief = brief.replace("{IMPL}", cfg["impl"]).replace("{TESTS}", cfg["tests"])
     with open(os.path.join(J, "JUDGE.md"), "w", encoding="utf-8") as f:
         f.write(brief)
     leaks = []
@@ -236,24 +246,31 @@ def main():
     ap.add_argument("round")
     ap.add_argument("--work", default=os.path.join(KIT, "work"))
     ap.add_argument("--judge", action="store_true")
+    ap.add_argument("--no-final", action="store_true", help="leave the final messages out of the blind package")
     a = ap.parse_args()
     base = os.path.join(os.path.abspath(a.work), a.round)
     runs, logs = os.path.join(base, "runs"), os.path.join(base, "logs")
     names = sorted(f[:-len(".meta.json")] for f in os.listdir(logs) if f.endswith(".meta.json"))
+    tasks = {json.loads(read(os.path.join(logs, n + ".meta.json"))).get("task", "cron") for n in names}
+    if len(tasks) != 1:
+        sys.exit("one task per round; this round has: %s" % ", ".join(sorted(tasks)))
+    cfg = task_cfg(tasks.pop())
     order = names[:]
     random.Random(a.round).shuffle(order)  # blind labels: fixed for a round, unrelated to the names
     label = {n: chr(ord("A") + i) for i, n in enumerate(order)}
     rows = []
+    if a.no_final:
+        print("final messages withheld from the blind package")
     for name in sorted(names, key=lambda n: label[n]):
         d = os.path.join(runs, name)
         meta = json.loads(read(os.path.join(logs, name + ".meta.json")))
         row = {"label": label[name], "name": name, "tool": meta["tool"], "model": meta["model"],
                "effort": meta.get("effort") or "default", "exit": meta["exit"], "seconds": meta["seconds"],
-               "tokens": tokens(logs, name, meta["tool"], meta["model"], meta["start"]),
-               "has_impl": os.path.exists(os.path.join(d, "cronnext.py")),
+               "arm": meta.get("arm"), "tokens": tokens(logs, name, meta),
+               "has_impl": os.path.exists(os.path.join(d, cfg["impl"])),
                "own_tests": own_tests(d), "files": files(d)}
-        row["hidden"] = hidden(d) if row["has_impl"] else {"passed": 0, "total": 80, "error": "cronnext.py missing"}
-        row["probes"] = probes(d) if row["has_impl"] else {}
+        row["hidden"] = hidden(d, cfg) if row["has_impl"] else {"passed": 0, "total": None, "error": cfg["impl"] + " missing"}
+        row["probes"] = probes(d, cfg) if row["has_impl"] else {}
         rows.append(row)
     with open(os.path.join(base, "metrics.json"), "w", encoding="utf-8") as f:
         json.dump(rows, f, indent=1, ensure_ascii=False)
@@ -262,12 +279,12 @@ def main():
         print("%s %-15s %-16s %-7s exit=%s %6.1fs tokens=%-8d out=%-6d cost=$%s [%s] hidden=%s/%s own=%s(%s) probes=%s" % (
             r["label"], r["name"], r["model"], r["effort"], r["exit"], r["seconds"], t["total"], t["output"],
             t["cost_usd"], t["cost_source"], h.get("passed"), h.get("total"),
-            r["own_tests"].get("status"), r["own_tests"].get("ran"), "/".join(r["probes"].values())))
+            r["own_tests"].get("status"), r["own_tests"].get("ran"), "/".join(map(str, r["probes"].values()))))
         for f in (h.get("failures") or []):
-            print("     FAIL %-24s after %s: %s" % (f["expr"], f["after"], f["detail"]))
+            print("     FAIL %-24s %s: %s" % (f["expr"], f["after"], f["detail"]))
         print("     files:", ", ".join("%s(%s)" % (f["path"], f["lines"]) for f in r["files"]))
     if a.judge:
-        build_judge(base, runs, rows)
+        build_judge(base, runs, rows, cfg, a.no_final)
 
 
 if __name__ == "__main__":

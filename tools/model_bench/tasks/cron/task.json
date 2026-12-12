@@ -1,0 +1,6 @@
+{
+  "impl": "cronnext.py",
+  "tests": "test_cronnext.py",
+  "hidden_desc": "The hidden acceptance check has 80 cases (46 valid expressions compared with a reference implementation, 34 invalid expressions that must raise ValueError).",
+  "probe": "probe.py"
+}
