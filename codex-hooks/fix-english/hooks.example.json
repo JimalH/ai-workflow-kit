@@ -1,0 +1,16 @@
+﻿{
+  "description": "Optional Fix English In reply. Default off.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NoProfile -NonInteractive -File \"E:\\AI workflow\\codex-hooks\\fix-english\\Fix-English.ps1\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}
