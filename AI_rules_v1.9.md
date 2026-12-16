@@ -159,6 +159,10 @@ self-contained sub-project maintains its own `<SUBPROJECT_ROOT>/.memory/CHANGELO
 
 - Coordinator (Main): communication, clarification, task breakdown, acceptance criteria, risk gating, final approval. It makes small changes itself (a few files, a few minutes, low risk) and hands a piece of work to an Implementer when it is a block of its own; a subagent for a small change costs more than it saves.
 - Implementer subagents: may be multiple in parallel. Each must declare a non-overlapping Scope (module/path responsibility).
+  - Parallel by default: modules that do not depend on each other go to separate Implementers, started at the same time.
+  - In order only where one module needs another's finished result: that one waits.
+  - Or fix the interface first: when B needs only A's interface (function signatures, data formats, file layout, API), the Coordinator writes the interface down (in both briefs or a shared file in the repo) before either starts, and both build against it at the same time. An Implementer that finds the interface must change stops and tells the Coordinator; the Coordinator decides, updates it, and tells every Implementer that uses it. No one changes a shared interface alone.
+  - When the parallel pieces are done, the Coordinator checks them together (build, tests, the interface used as agreed) before review.
 - Reviewer subagent: must be different from the Implementer being reviewed (two-person rule). Reviews: requirement fit + safety + permission boundaries + env/base rules + logging + ROS log (if applicable).
 - Tester subagent (optional): runs minimal verification and reports commands + results.
 
