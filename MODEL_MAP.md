@@ -1,6 +1,6 @@
 # Model Map
 
-Last updated: 2026-12-13
+Last updated: 2026-12-22
 Next re-test due: by 2027-03 (every one to three months, or when a model is taken into use or retired)
 
 Which tool, model and reasoning effort fills each tier of the AI rules (Section 6, Model
@@ -8,18 +8,29 @@ Assignment). The rules hold the principles; this file holds the names. Edit it w
 needed; it does not change the rules version. A project's own mapping in
 `PROJECT_MEMORY.md` wins over this file.
 
+**Always the newest version of a model** (the user's decision, 2026-12-22): when a newer
+version of a model named here is available in the tool (Opus 5.5 -> 5.6, `gpt-6.1-sol` ->
+`gpt-6.2-sol`), use the newer one at once, in the same row and at the same effort.
+
+- Do not stay on an older version because it is the one that was tested or written down, here
+  or in a project's own mapping. The test and the update of this file follow afterwards.
+- This is about versions of the same model. Moving work to another model (Opus to Fable, sol to
+  astra) is a change of the map, not an update.
+- An older version is used only when the newer one is not available in that tool, when the user
+  asks for it, or when this file records a problem found with the newer one.
+
 ## Map
 
 | Work | Tool | Model | Effort | When the first choice is short of quota |
 |---|---|---|---|---|
-| Coordination: talking to the user, briefs, checking results | Claude Code (main session) | the session's default model (Claude Fable 5.2 today) | default | Claude Opus 5.5, when Fable's limit keeps cutting work short; the user decides the switch |
-| Hard design; code where a mistake is costly | Claude Code (subagent) | Claude Fable 5.2 | high | Claude Opus 5.5 at high; tell the user |
-| Research, reading code, routine implementation | Claude Code (subagent) | Claude Sonnet 5.5 | medium | Codex CLI, gpt-6.1-terra, medium |
-| Routine implementation with a pinned spec (interfaces, allowed files and acceptance commands written in the brief) | dsh, alongside the row above | deepseek-flash | low | Claude Sonnet 5.5, medium |
+| Coordination: talking to the user, briefs, checking results | Claude Code (main session) | the session's default model (Claude Fable 5.2 today) | default | Claude Opus 5.6, when Fable's limit keeps cutting work short; the user decides the switch |
+| Hard design; code where a mistake is costly | Claude Code (subagent) | Claude Fable 5.2 | high | Claude Opus 5.6 at high; tell the user |
+| Research, reading code, routine implementation | Claude Code (subagent) | Claude Sonnet 5.6 | medium | Codex CLI, gpt-6.1-terra, medium |
+| Routine implementation with a pinned spec (interfaces, allowed files and acceptance commands written in the brief) | dsh, alongside the row above | deepseek-flash | low | Claude Sonnet 5.6, medium |
 | Mechanical work: scaffolding, config, running tests and reporting | Claude Code (subagent) | Claude Haiku 5.5 | low | dsh, deepseek-flash, low |
 | Token-heavy bulk work; long unattended runs | dsh | deepseek-flash | low | Claude Haiku 5.5 |
-| Review of work written by a Claude model | Codex CLI | gpt-6.3-astra | high | Claude Opus 5.5 (then not an independent review; say so) |
-| Review of work written by Codex or DeepSeek | Claude Code (subagent) | Claude Opus 5.5 | medium | Claude Sonnet 5.5 |
+| Review of work written by a Claude model | Codex CLI | gpt-6.3-astra | high | Claude Opus 5.6 (then not an independent review; say so) |
+| Review of work written by Codex or DeepSeek | Claude Code (subagent) | Claude Opus 5.6 | medium | Claude Sonnet 5.6 |
 
 DeepSeek as implementer (the user's decision, 2026-11-18, after the two-task trial under
 Evidence): `deepseek-flash` takes implementation work next to Claude Sonnet, on these terms.
@@ -72,8 +83,9 @@ Verify always (the report is never accepted without the Coordinator's own checks
 | Codex CLI | `codex exec --json -m <id> -c model_reasoning_effort=<level> -c approval_policy=never -s workspace-write -C <DIR> "<task>"`; a review uses `-s read-only`; add `-c memories.use_memories=false -c memories.generate_memories=false` when the run must not recall earlier sessions (reviews, fixes) |
 | dsh | `dsh headless --json --approval-policy never --patch <patch.yml> "<task>"`, started in `<DIR>`; the patch sets `model` and `reasoningEffort` on the `agent-default-model` entry; continue a session with `--session-id <id>` |
 
-- Model ids: `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`,
-  `gpt-6.3-astra`, `gpt-6.2-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `deepseek-flash`.
+- Model ids: `claude-fable-5-2`, `claude-opus-5-6`, `claude-sonnet-5-6`, `claude-haiku-5-5`,
+  `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `deepseek-flash` (the newest found on
+  2026-12-22; `deepseek-flash` was not checked).
 - All three read a global instruction file that points to the AI rules: `~/.claude/CLAUDE.md`,
   `~/.codex/AGENTS.md`, `~/.dsh/AGENTS.md`. Project rules go in `AGENTS.md` at the project
   root (dsh also reads `CLAUDE.md`; Codex does not by default).
@@ -177,6 +189,28 @@ The kit's own test (`tools/model_bench/`, results in `tools/model_bench/results/
   the time limit); the Astra-reviewed lines were the two most robust; the Fable lines cost $9
   to $21. One task, one run per line.
 
+- 2026-12-22, Claude Opus 5.6 on `cron` and `semrange`, judged blind together with the
+  2026-12-12 submissions of the other models (`results/2026-12-22.md`). All passed the hidden
+  checks. Both tasks, average of the two reviewers:
+
+  | Model | Effort | Quality | Overall | Time (s) | Cost (USD) |
+  |---|---|---|---|---|---|
+  | Claude Fable 5.2 | high | 9.7 | 7.6 | 469 | 4.18 |
+  | Claude Opus 5.6 | high | 9.0 | 8.7 | 191 | 1.75 |
+  | Claude Opus 5.6 | low | 8.6 | 8.6 | 139 | 1.56 |
+  | Claude Opus 5.5 | high | 8.5 | 7.0 | 412 | 1.82 |
+  | gpt-6.3-astra | high | 8.2 | 8.1 | 305 | 0.98 |
+  | Claude Fable 5.2 | low | 8.2 | 7.4 | 202 | 2.47 |
+  | gpt-6.3-astra | low | 7.6 | 8.1 | 158 | 0.59 |
+  | Claude Opus 5.5 | low | 4.6 | 5.1 | 148 | 0.73 |
+
+  Opus 5.6 replaces 5.5 everywhere. At `low` it no longer has the bugs 5.5 had there; at `high`
+  the quality gap to 5.5 is within the noise, for about half the tokens. `low` is enough for a
+  small task with an exact spec. `medium` was not tested, nor was long or open design work. Its
+  lead over Astra on quality rests mostly on the Fable reviewer. One run per configuration.
+- Claude Sonnet 5.6 and `gpt-6.2-sol` are in use under the newest-version rule, not yet tested
+  with the kit.
+
 Trial on real work (2026-11-18, the MQL5 project; run and reported by the PC1 session, not
 part of `tools/model_bench/`):
 
@@ -201,7 +235,8 @@ part of `tools/model_bench/`):
 
 ## Refreshing this file
 
-1. A model is taken into use or retired, or the re-test date has passed.
+1. A model is taken into use or retired, or the re-test date has passed. A newer version of a
+   model already in the map is used at once; these steps follow when there is time.
 2. Check the leaderboards above for the new model and effort level; note score and date.
 3. Run `tools/model_bench/` for the models in the map (its README has the steps) and add the
    results file.
