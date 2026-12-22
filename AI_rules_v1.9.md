@@ -170,6 +170,9 @@ self-contained sub-project maintains its own `<SUBPROJECT_ROOT>/.memory/CHANGELO
   - Context: what the code does not show: decisions already made and why, what was ruled out, known limits, how it is used, which files to read in full, how to run the checks.
   - Leave out the Implementer's claim that it works and the Coordinator's own verdict; put open doubts as questions.
 - The Reviewer first checks whether the work meets the goal and each requirement, then looks for defects. It also reports a requirement that looks wrong, unclear or contradictory; when the goal or the requirements are missing from the brief, it asks for them (with nobody to ask: says so at the top of the review) instead of guessing.
+- The Reviewer thinks critically and does not take the chosen approach as given: it questions the assumptions behind the work and judges whether there is a clearly better way to reach the same goal (simpler, safer, faster, easier to maintain, or already available).
+  - A better way is reported apart from the defects, with the reason, the gain and the cost of switching; it does not fail the review by itself. When the approach is sound, the review says so.
+  - The Coordinator decides on it. Changing something the user decided or approved goes to the user first.
 - Tester subagent (optional): runs minimal verification and reports commands + results.
 
 ### Model Assignment
