@@ -808,6 +808,18 @@ test('fix English, live: the draft is checked 900 ms after the last change and t
   expect(await checkLine($)).toBeUndefined()
 })
 
+test('fix English, live: with In pane off the line under the row is not drawn; the check still runs and rides In reply', async ($, on) => {
+  const { clock, world } = await session($, on, { reply: p => p.replace('teh', 'the'), store: { prompt: { ...PROMPT_ON, fixEnglish: true, inReply: true, inPane: false } } })
+  await typed($, 'please fix teh header of the page')
+  await clock.advance(1000)
+  expect(world.completions).toHaveLength(1)
+  expect(await checkLine($)).toBeUndefined()
+  const out = await submit($, 'please fix teh header of the page')
+  expect(world.completions).toHaveLength(1)
+  expect(out.context?.[0]).toContain('~~teh~~ **the**')
+  expect(await checkLine($)).toBeUndefined()
+})
+
 test('fix English, live: a task notification put back into the box is not checked, alone or after a preamble; the person\'s next draft is', async ($, on) => {
   const { clock, world } = await session($, on, { reply: p => p.replace('teh', 'the'), store: { prompt: { ...PROMPT_ON, fixEnglish: true } } })
   const notice = '<task-notification>\n<summary>Agent fixed teh header and is waiting on its own background work</summary>\n</task-notification>'

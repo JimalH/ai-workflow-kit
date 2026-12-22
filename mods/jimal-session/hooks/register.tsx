@@ -1642,9 +1642,11 @@ export const register: Register = (on, options) => {
       // In pane or Fix English turned off: the Prompt check pane goes too, not only the next one.
       if ((patch.inPane === false && !value.inPane) || (patch.fixEnglish === false && !value.fixEnglish)) await $.ui.close({ id: PANE }).catch(() => undefined)
     }
-    // The draft's check, under the row while Fix English is on: checking, no issues, or the
-    // corrections inline (removed red and struck through, added green); dim once sent.
-    const live = sw.fixEnglish ? await read($, check) : null
+    // The draft's check, under the row while Fix English and In pane are on: checking, no
+    // issues, or the corrections inline (removed red and struck through, added green); dim once
+    // sent. With In pane off nothing of Fix English shows on screen besides the reply; the draft
+    // is still checked, so Enter reuses it for In reply.
+    const live = sw.fixEnglish && sw.inPane ? await read($, check) : null
     const checkLine =
       live === null ? null : (
         <Box key="check" flexDirection="row" alignItems="flex-start" paddingX={1} columnGap={1}>
