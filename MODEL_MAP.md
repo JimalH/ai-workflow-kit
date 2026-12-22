@@ -83,7 +83,7 @@ first choice for ordinary work, on Opus's level). The terms:
   another vendor (the "Review of other work written by Codex or DeepSeek" row).
 - A change so small that the brief and the check cost more than the work is made by the
   Coordinator itself (AI rules, Section 6).
-- It is slow: 116 to 502 seconds a task through the relay, where Opus 5.6 `low` took 52 to 87.
+- Through dsh it took 97 and 176 seconds on the two December tasks; Opus 5.6 `low` took 52 and 87.
 
 Review, then fix (2026-12-12 trial under Evidence):
 
@@ -128,7 +128,7 @@ Verify always (the report is never accepted without the Coordinator's own checks
 
 - Model ids: `claude-fable-5-2`, `claude-opus-5-6`, `claude-sonnet-5-6`, `claude-haiku-5-5`,
   `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `deepseek-flash` (the newest found on
-  2026-12-22; `deepseek-flash` was not checked).
+  2026-12-22; `deepseek-flash` ran on 2026-12-23, its exact version was not checked).
 - All three read a global instruction file that points to the AI rules: `~/.claude/CLAUDE.md`,
   `~/.codex/AGENTS.md`, `~/.dsh/AGENTS.md`. Project rules go in `AGENTS.md` at the project
   root (dsh also reads `CLAUDE.md`; Codex does not by default).
@@ -257,6 +257,10 @@ The kit's own test (`tools/model_bench/`, results in `tools/model_bench/results/
   7.8, overall 7.8, $0.06 for both tasks; `low`: 6.0, 6.5, $0.03. Opus 5.6 in the same round:
   9.3 at both levels. DeepSeek is on level 2 for its cost and its results on pinned work, by the
   user's decision, not because the quality is equal.
+- 2026-12-23, `deepseek-flash` at `high` through dsh, the same two tasks, one run each, to check
+  the official API after the relay round; not judged blind, no quality score. Hidden checks 80/80
+  and 188/188, 97 and 176 seconds, $0.05 in all. One known bug found with the earlier probes: it
+  rejects a valid version whose number has 5,000 digits.
 - Claude Sonnet 5.6 and `gpt-6.2-sol` are in use under the newest-version rule, not yet tested
   with the kit.
 
