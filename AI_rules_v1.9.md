@@ -164,6 +164,12 @@ self-contained sub-project maintains its own `<SUBPROJECT_ROOT>/.memory/CHANGELO
   - Or fix the interface first: when B needs only A's interface (function signatures, data formats, file layout, API), the Coordinator writes the interface down (in both briefs or a shared file in the repo) before either starts, and both build against it at the same time. An Implementer that finds the interface must change stops and tells the Coordinator; the Coordinator decides, updates it, and tells every Implementer that uses it. No one changes a shared interface alone.
   - When the parallel pieces are done, the Coordinator checks them together (build, tests, the interface used as agreed) before review.
 - Reviewer subagent: must be different from the Implementer being reviewed (two-person rule). Reviews: requirement fit + safety + permission boundaries + env/base rules + logging + ROS log (if applicable).
+- Every review brief gives the Reviewer what it needs to judge the work, never just the code and "find the bugs":
+  - Goal: what the work is for and what the user asked for, in the user's own words where they matter.
+  - Requirements: the acceptance criteria, the hard constraints, and what is out of scope.
+  - Context: what the code does not show: decisions already made and why, what was ruled out, known limits, how it is used, which files to read in full, how to run the checks.
+  - Leave out the Implementer's claim that it works and the Coordinator's own verdict; put open doubts as questions.
+- The Reviewer first checks whether the work meets the goal and each requirement, then looks for defects. It also reports a requirement that looks wrong, unclear or contradictory; when the goal or the requirements are missing from the brief, it asks for them (with nobody to ask: says so at the top of the review) instead of guessing.
 - Tester subagent (optional): runs minimal verification and reports commands + results.
 
 ### Model Assignment
