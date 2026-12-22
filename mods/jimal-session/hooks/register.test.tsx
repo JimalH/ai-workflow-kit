@@ -1262,12 +1262,14 @@ test('auto-update, all installed: every plugin from plugin list --json; nothing 
   const { clock, world } = await session($, on, {
     store: { pluginUpdate: { isOn: true, scope: 'all', checkedAt: START - 25 * 60 * MIN, result: 'up to date' } },
     run: argv =>
-      argv[2] === 'list' ? { stdout: JSON.stringify([{ id: 'a@m' }, { id: 'b@m' }]) } : argv[2] === 'update' && argv[3] === 'b@m' ? { exitCode: 1, stderr: 'network down' } : argv[2] === 'update' ? { stdout: 'already at the latest version (1.0.0)' } : undefined,
+      argv[2] === 'list' ? { stdout: JSON.stringify([{ id: 'a@m' }, { id: 'b@m' }, { id: 'c@synced', scope: 'synced' }, { id: 'd@builtin', scope: 'user' }]) } : argv[2] === 'update' && argv[3] === 'b@m' ? { exitCode: 1, stderr: 'network down' } : argv[2] === 'update' ? { stdout: 'already at the latest version (1.0.0)' } : undefined,
   })
   await clock.advance(10)
   expect(world.runs).toContainEqual(['claude', 'plugin', 'marketplace', 'update'])
   expect(world.runs).toContainEqual(['claude', 'plugin', 'update', 'a@m'])
   expect(world.runs).toContainEqual(['claude', 'plugin', 'update', 'b@m'])
+  // Synced and built-in plugins cannot be updated from here: they are not tried.
+  expect(world.runs.some(argv => argv[3] === 'c@synced' || argv[3] === 'd@builtin')).toBe(false)
   expect(world.toasts).toHaveLength(0)
   expect((world.store.pluginUpdate as { result: string }).result).toBe('check failed · see debug log')
 })

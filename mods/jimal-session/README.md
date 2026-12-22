@@ -265,3 +265,7 @@ claude plugin install jimal-session --marketplace JimalH/ai-workflow-kit
 ## Changes (0.14.2)
 
 - Fix English: the draft's check line under the band's row now shows only while In pane is on as well. With In pane off, nothing of Fix English is drawn on screen except in the reply (In reply); the draft is still checked as you type, so Enter reuses it.
+
+## Changes (0.14.3)
+
+- Auto-update, all installed: plugins synced from the claude.ai account (`@synced`) and the host's built-in ones (`@builtin`) are no longer tried. `claude plugin update` cannot update them, so they failed every time and the status row always read `check failed`, though the marketplace plugins had updated.

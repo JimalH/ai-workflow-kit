@@ -911,11 +911,17 @@ const isUpdateDue = (u: PluginUpdate, at: number) => u.isOn && (u.checkedAt === 
 const ago = (ms: number): string =>
   ms < 60_000 ? 'just now' : ms < 3_600_000 ? `${Math.round(ms / 60_000)}m ago` : ms < 86_400_000 ? `${Math.round(ms / 3_600_000)}h ago` : `${Math.round(ms / 86_400_000)}d ago`
 
+// The plugins installed from a marketplace, the only ones `claude plugin update` can update:
+// plugins synced from the claude.ai account (`@synced`, scope `synced`) and the host's own
+// (`@builtin`) are left out, as updating them always fails.
 const installedPlugins = async ($: EngineInterface): Promise<string[]> => {
   const r = await $.process.run(['claude', 'plugin', 'list', '--json'], { timeoutMs: UPDATE_TIMEOUT_MS })
   if (r.exitCode !== 0) throw new Error(r.stderr.trim() || `plugin list exited ${r.exitCode}`)
-  const list = JSON.parse(r.stdout) as { id?: unknown }[]
-  return list.map(p => (typeof p.id === 'string' ? p.id : '')).filter(id => id !== '')
+  const list = JSON.parse(r.stdout) as { id?: unknown; scope?: unknown }[]
+  return list
+    .filter(p => p.scope !== 'synced')
+    .map(p => (typeof p.id === 'string' ? p.id : ''))
+    .filter(id => id !== '' && !id.endsWith('@synced') && !id.endsWith('@builtin'))
 }
 
 const runPluginUpdate = async ($: EngineInterface): Promise<void> => {
