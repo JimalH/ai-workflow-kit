@@ -1,6 +1,6 @@
 # Model Map
 
-Last updated: 2026-12-22
+Last updated: 2026-12-23
 Next re-test due: by 2027-03 (every one to three months, or when a model is taken into use or retired)
 
 Which tool, model and reasoning effort fills each tier of the AI rules (Section 6, Model
@@ -19,28 +19,71 @@ version of a model named here is available in the tool (Opus 5.5 -> 5.6, `gpt-6.
 - An older version is used only when the newer one is not available in that tool, when the user
   asks for it, or when this file records a problem found with the newer one.
 
+## Levels
+
+Set by the user, 2026-12-23. Models on one level stand in for each other when a quota runs
+out; which of them goes first for a kind of work is in the Map below.
+
+| Level | Models | Work |
+|---|---|---|
+| 1 | Claude Fable 5.2 `high`; `gpt-6.3-astra` `high` | Hard design; code where a mistake is costly; review (Astra) |
+| 2 | Claude Opus 5.6; `gpt-6.2-sol`; DeepSeek V4.1 Flash `high` | Coordination (Opus); implementation. DeepSeek takes most of the ordinary work |
+| 3 | Claude Sonnet 5.6; `gpt-6.1-terra` | Research, reading code, documents |
+| 4 | Claude Haiku 5.5; DeepSeek V4.1 Flash `low` | Mechanical and bulk work |
+
+- Every level has models from at least two vendors, so that work can be reviewed by a model of
+  the same level from another vendor (the user's reason for two models on level 1). The
+  reviewer is never from a lower level than the work, unless every quota above is used up; say so then.
+- `gpt-6.2-sol`, Sonnet 5.6, terra and Haiku were not in the December tests; their level is a
+  placing, not a measurement.
+- Not placed: Kimi K3.1 Pro and K3.2 Flash `high` tested close to DeepSeek `high`, but are only
+  reachable through a third-party relay. Not used: GLM 5.3, GLM 5.3 Flash, K3.2 Flash `low`.
+- Private code goes to DeepSeek through dsh (the vendor's own API), never through a relay.
+
+## Strengths by kind of work
+
+Only what was measured. "Not tested" means no claim either way.
+
+| Kind of work | Best shown so far | Evidence |
+|---|---|---|
+| New code from an exact spec | Fable `high` for quality; Opus 5.6 `low` for quality, time and cost together; DeepSeek `high` for cost | 2026-12-22, second round |
+| Reviewing code | `gpt-6.3-astra` `high` | 2026-12-12 flow test |
+| Work in an existing project, pinned brief | Sonnet 5.5 ahead of DeepSeek `low` by 5 to 8 points of 100; both accepted. DeepSeek `high` not tested | 2026-11-18 trial |
+| Noticing a contradiction in the brief | DeepSeek `low` did not; others not tested | 2026-11-18 trial |
+| Finding bugs in an existing project | Not tested | |
+| UI and front end | Not tested | |
+| Reading much material and summing it up | Not tested | |
+| Writing in Chinese | Not tested | |
+
 ## Map
 
 | Work | Tool | Model | Effort | When the first choice is short of quota |
 |---|---|---|---|---|
 | Coordination: talking to the user, briefs, checking results | Claude Code (main session) | the session's default model (Claude Fable 5.2 today) | default | Claude Opus 5.6, when Fable's limit keeps cutting work short; the user decides the switch |
-| Hard design; code where a mistake is costly | Claude Code (subagent) | Claude Fable 5.2 | high | Claude Opus 5.6 at high; tell the user |
-| Research, reading code, routine implementation | Claude Code (subagent) | Claude Sonnet 5.6 | medium | Codex CLI, gpt-6.1-terra, medium |
-| Routine implementation with a pinned spec (interfaces, allowed files and acceptance commands written in the brief) | dsh, alongside the row above | deepseek-flash | low | Claude Sonnet 5.6, medium |
+| Hard design; code where a mistake is costly | Claude Code (subagent) | Claude Fable 5.2 | high | Codex CLI, gpt-6.3-astra, high (same level); then Claude Opus 5.6 at high and tell the user |
+| Implementation with a pinned spec (interfaces, allowed files and acceptance commands written in the brief): most ordinary work | dsh | deepseek-flash | high | Codex CLI, gpt-6.2-sol, medium; then Claude Sonnet 5.6, medium |
+| Implementation with open decisions, or that needs judgement about intent | Claude Code (subagent) | Claude Opus 5.6 | medium | Codex CLI, gpt-6.2-sol, high |
+| Research, reading code, documents | Claude Code (subagent) | Claude Sonnet 5.6 | medium | Codex CLI, gpt-6.1-terra, medium |
 | Mechanical work: scaffolding, config, running tests and reporting | Claude Code (subagent) | Claude Haiku 5.5 | low | dsh, deepseek-flash, low |
 | Token-heavy bulk work; long unattended runs | dsh | deepseek-flash | low | Claude Haiku 5.5 |
 | Review of work written by a Claude model | Codex CLI | gpt-6.3-astra | high | Claude Opus 5.6 (then not an independent review; say so) |
-| Review of work written by Codex or DeepSeek | Claude Code (subagent) | Claude Opus 5.6 | medium | Claude Sonnet 5.6 |
+| Review of level 1 work written by `gpt-6.3-astra` | Claude Code (subagent) | Claude Fable 5.2 | high | Claude Opus 5.6 at high; tell the user |
+| Review of other work written by Codex or DeepSeek | Claude Code (subagent) | Claude Opus 5.6 | medium | For DeepSeek's work: Codex CLI, gpt-6.2-sol, high. For Codex's work: wait, or ask the user |
 
-DeepSeek as implementer (the user's decision, 2026-11-18, after the two-task trial under
-Evidence): `deepseek-flash` takes implementation work next to Claude Sonnet, on these terms.
+DeepSeek as implementer (the user's decisions: 2026-11-18, in use next to Sonnet; 2026-12-23,
+first choice for ordinary work, on Opus's level). The terms:
 
+- Write code with it at `high`. `low` had real bugs in both December tasks (quality 6.0
+  against 7.8) and is for mechanical and bulk work only.
 - The brief pins everything: interfaces, the files it may touch, the acceptance commands.
   Where a brief was ambiguous or contradicted itself, it followed the letter or its own
-  reading, did not check the stated goal, and did not report the conflict (both trial tasks).
-- Its work is reviewed by a model from another vendor (the "Review of work written by Codex
-  or DeepSeek" row), and its report is checked ("Verify always" below).
-- A brief with open decisions, or work that needs judgement about intent, goes to Sonnet.
+  reading, did not check the stated goal, and did not report the conflict (both 2026-11-18
+  tasks). Open decisions go to Opus.
+- Its report is checked ("Verify always" below), and its work is reviewed by a model from
+  another vendor (the "Review of other work written by Codex or DeepSeek" row).
+- A change so small that the brief and the check cost more than the work is made by the
+  Coordinator itself (AI rules, Section 6).
+- It is slow: 116 to 502 seconds a task through the relay, where Opus 5.6 `low` took 52 to 87.
 
 Review, then fix (2026-12-12 trial under Evidence):
 
@@ -49,7 +92,8 @@ Review, then fix (2026-12-12 trial under Evidence):
   the unreviewed draft, and nothing that passed broke.
 - `gpt-6.3-astra` at `high` was the stronger reviewer: about 4 minutes and $1 a review, with
   11 to 12 findings each carrying an input that reproduces it. Claude Fable 5.2 took 11 to
-  23 minutes and about $4.50 for 5 findings each. Fable stays off review work.
+  23 minutes and about $4.50 for 5 findings each. Fable reviews only
+  level 1 work written by Astra.
 - On Codex work an extra review by a fresh Codex session is cheap and found the most in the
   trial; it is in addition to the cross-vendor review, not in place of it (Section 6).
 
@@ -57,8 +101,7 @@ Not used:
 
 - `deepseek-v4-pro`: last in both public leaderboards below and in both rounds of the kit's
   test; slower and no better than `deepseek-flash`.
-- DeepSeek at effort `high`: slower and dearer than `low`, with worse results in the test.
-  DeepSeek has no `medium`; its levels are `off`, `low`, `high`, `max`.
+- DeepSeek has no `medium`; its levels are `off`, `low`, `high`, `max`. `max` is not tested.
 
 Verify always (the report is never accepted without the Coordinator's own checks):
 
@@ -69,7 +112,7 @@ Verify always (the report is never accepted without the Coordinator's own checks
 
 | Plan | Kind | What runs out first | Ceiling for delegated work |
 |---|---|---|---|
-| Claude | subscription | Claude Fable has its own limit and is cut off while the weekly window still has most of its room | Fable: coordination (the user's choice, 2026-11-18) and the "hard design" row, nothing routine. Window: at about 70 % move routine and mechanical work to Codex and DeepSeek; stop at about 90 % |
+| Claude | subscription | Claude Fable has its own limit and is cut off while the weekly window still has most of its room | Fable: coordination (the user's choice, 2026-11-18), the "hard design" row and the review of Astra's level 1 work, nothing routine. Window: at about 70 % move routine and mechanical work to Codex and DeepSeek; stop at about 90 % |
 | Codex | subscription, shared with the user's own assistant use | the weekly window | about 80 %; usage cannot be read from the CLI, so ask the user before a batch the size of a milestone |
 | DeepSeek | pay per token, prepaid | the balance | none set; a small task costs a few cents |
 
@@ -208,6 +251,12 @@ The kit's own test (`tools/model_bench/`, results in `tools/model_bench/results/
   the quality gap to 5.5 is within the noise, for about half the tokens. `low` is enough for a
   small task with an exact spec. `medium` was not tested, nor was long or open design work. Its
   lead over Astra on quality rests mostly on the Fable reviewer. One run per configuration.
+- 2026-12-22, second round: DeepSeek V4.1 Flash, Kimi K3.1 Pro and K3.2 Flash, GLM 5.3 and 5.3
+  Flash through a relay and opencode, judged afresh together with the eight above
+  (`results/2026-12-22-cn.md`, score table `2026-12-22-cn-table.png`). DeepSeek `high`: quality
+  7.8, overall 7.8, $0.06 for both tasks; `low`: 6.0, 6.5, $0.03. Opus 5.6 in the same round:
+  9.3 at both levels. DeepSeek is on level 2 for its cost and its results on pinned work, by the
+  user's decision, not because the quality is equal.
 - Claude Sonnet 5.6 and `gpt-6.2-sol` are in use under the newest-version rule, not yet tested
   with the kit.
 
