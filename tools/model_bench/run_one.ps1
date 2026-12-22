@@ -2,7 +2,7 @@
 # Each run gets its own folder; time, exit code and the tool's raw output go to the round's logs.
 param(
   [Parameter(Mandatory)] [string]$Name,                                   # e.g. codex-terra
-  [Parameter(Mandatory)] [ValidateSet('claude','codex','dsh')] [string]$Tool,
+  [Parameter(Mandatory)] [ValidateSet('claude','codex','dsh','opencode')] [string]$Tool,
   [Parameter(Mandatory)] [string]$Model,
   [Parameter(Mandatory)] [string]$Effort,                                 # the tool's own level name
   [string]$Task = 'cron',                                                 # a folder under tasks/
@@ -46,6 +46,11 @@ switch ($Tool) {
     "- id: agent-default-model`n  config:`n    provider: deepseek-official`n    model: $Model`n    reasoningEffort: $Effort`n" |
       Set-Content $patch -Encoding utf8 -NoNewline
     & dsh headless --patch $patch --json --approval-policy never $Prompt > $out 2> $err
+  }
+  'opencode' {
+    # -Model is provider/model; the effort is a variant defined in opencode.json beside this script,
+    # which also limits what --auto may do. --standalone: a private server, so it sees this PATH.
+    $null | & opencode run --standalone --auto --archived --format json --model "$Model#$Effort" $Prompt > $out 2> $err
   }
 }
 $code = $LASTEXITCODE

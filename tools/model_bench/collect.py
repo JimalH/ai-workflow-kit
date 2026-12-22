@@ -28,8 +28,14 @@ PRICES = {
     "gpt-6.3-astra": (8.00, 0.40, 40.00),
     "deepseek-flash": (0.15, 0.003, 0.60),
     "deepseek-v4-pro": (0.66, 0.022, 1.98),
+    # Through opencode; the vendor's own list price, not what the relay charges.
+    "newapi/deepseek-v4.1-flash": (0.15, 0.003, 0.60),
+    "newapi/glm-5.3": (1.40, 0.26, 4.40),
+    "newapi/glm-5.3-flash": (0.15, 0.03, 0.50),
+    "newapi/k3.1-pro": (2.00, 0.20, 10.00),  # third-party reports; no price yet for k3.2-flash
 }
-IDENT = re.compile(r"claude|codex|deepseek|gpt|fable|opus|anthropic|openai|\bdsh\b|sonnet|haiku|astra|\bluna\b|terra\b|\bsol\b", re.I)
+IDENT = re.compile(r"claude|codex|deepseek|gpt|fable|opus|anthropic|openai|\bdsh\b|sonnet|haiku|astra|\bluna\b|terra\b|\bsol\b"
+                   r"|opencode|newapi|kimi|moonshot|\bk3\.\d|\bglm|zhipu|z\.ai|\bds41|\bk3[12](pro|flash)", re.I)
 
 
 def task_cfg(task):
@@ -101,6 +107,17 @@ def tokens_file(p, tool, model, start_iso):
                     if e.get("type") == "item.completed" and e["item"].get("type") == "agent_message"]
             t["final"] = msgs[-1] if msgs else ""
             t["requests"] = sum(1 for e in ev if e.get("type") == "item.completed" and e["item"].get("type") != "error")
+        elif tool == "opencode":
+            ev = [e for e in jsonl(p) if e.get("part")]
+            steps = [e["part"]["tokens"] for e in ev if e["type"] == "step_finish"]
+            for u in steps:
+                t["input_uncached"] += u["input"]
+                t["cache_read"] += u["cache"]["read"]
+                t["cache_write"] += u["cache"]["write"]
+                t["output"] += u["output"] + u["reasoning"]
+            t["requests"] = len(steps)
+            msgs = [e["part"]["text"] for e in ev if e["type"] == "text"]
+            t["final"] = msgs[-1] if msgs else ""
         else:
             ev = jsonl(p)
             n = 0
@@ -220,6 +237,8 @@ def build_judge(base, runs, rows, cfg, no_final=False):
         full = os.path.join(runs, r["name"])
         for variant in (full, full.replace("\\", "/"), full.replace("\\", "\\\\")):
             text = re.sub(re.escape(variant), "./" + r["label"], text, flags=re.I)
+        # the same run copied from another round, where its path was different
+        text = re.sub(r"[A-Za-z]:[^`\"'\n]*?[\\/]+runs[\\/]+" + re.escape(r["name"]), lambda m, x=r["label"]: "./" + x, text)
     with open(os.path.join(J, "RESULTS.md"), "w", encoding="utf-8") as f:
         f.write(text)
     brief = read(os.path.join(KIT, "JUDGE.md")).replace("{N}", str(n)).replace("{LAST}", last)

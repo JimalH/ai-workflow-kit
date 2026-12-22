@@ -1,7 +1,7 @@
 # model_bench
 
 A small, repeatable test that gives the same coding task to several models through the
-tools actually used (Claude Code, Codex CLI, dsh), measures time, tokens, cost and a hidden
+tools actually used (Claude Code, Codex CLI, dsh, opencode), measures time, tokens, cost and a hidden
 acceptance check, and has two reviewers from different vendors score the work blind. It
 feeds `MODEL_MAP.md` (AI rules Section 6). Run it every one to three months, or when a
 model is taken into use or retired.
@@ -18,6 +18,7 @@ strength and this test to check it holds in your own tools.
 | `tasks/<task>/hidden/` | `hidden_check.py` (the hidden cases) and `reference.py`; `semrange` also has `--selftest`, which checks the reference against the hand-written answers |
 | `tasks/<task>/task.json`, `probe.py` | The deliverable file names, the line describing the hidden check, and edge probes reported to the reviewers |
 | `run_one.ps1` | One run: one task, tool, model and effort, in its own folder |
+| `opencode.json` | For `-Tool opencode`: what a run may do, and the `low`/`high`/`max` levels of the `newapi` models. The provider and its key live in the user's own opencode setup. `-Model` is `newapi/<id>` |
 | `collect.py` | Table of time, tokens, cost, hidden check, probes, own tests; `--judge` builds the blind package |
 | `JUDGE.md` | The reviewers' brief (`{N}`, `{LAST}`, `{IMPL}`, `{TESTS}` are filled in by `collect.py`) |
 | `results/` | One dated summary per test |
@@ -70,3 +71,6 @@ codex exec -m gpt-6.1-sol -c model_reasoning_effort=medium -c approval_policy=ne
 - A reviewer tends to score its own vendor's work higher; read the two verdicts side by side.
 - Claude Code has no sandbox on Windows; `run_one.ps1` allows it only file tools and
   `python`. Codex and dsh run in `workspace-write`.
+- opencode has no sandbox either; `opencode.json` limits file tools to the run folder and the shell
+  to `python` and read-only commands. A relay can break off a run (an `error` event in the `.out`
+  file, exit code 1): repeat it, it says nothing about the model.
