@@ -189,6 +189,7 @@ self-contained sub-project maintains its own `<SUBPROJECT_ROOT>/.memory/CHANGELO
   - It goes back to the Implementer, who judges for itself whether to take it. Declining needs a concrete reason (what it would break, cost or not gain), not just "not needed". Changing something the user decided or approved goes to the user first.
   - No loops: a better way is raised once and answered once, and the answer closes it. A later review round checks the fixes and does not raise it again unless there is new evidence; if the two still disagree, the Coordinator settles it.
 - Tester subagent (optional): runs minimal verification and reports commands + results.
+- Some subagents start without these rules (in Claude Code the built-in Explore, Plan and web-fetch; for another tool, assume so unless checked). A brief that asks one of them for a plan or a judgment says so in itself: question the assumptions, and report what looks wrong or a clearly better way, with the reason. Rules a plain lookup needs are named in its brief too.
 
 ### Model Assignment
 
