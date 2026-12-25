@@ -21,14 +21,14 @@ version of a model named here is available in the tool (Opus 5.5 -> 5.6, `gpt-6.
 
 ## Levels
 
-Set by the user, 2026-12-23. Models on one level stand in for each other when a quota runs
+Set by the user, 2026-12-23; DeepSeek `high` moved from level 2 to 3 on 2026-12-26. Models on one level stand in for each other when a quota runs
 out; which of them goes first for a kind of work is in the Map below.
 
 | Level | Models | Work |
 |---|---|---|
 | 1 | Claude Fable 5.2 `high`; `gpt-6.3-astra` `high` | Hard design; code where a mistake is costly; review (not Fable, see Who reviews) |
-| 2 | Claude Opus 5.6; `gpt-6.2-sol`; DeepSeek V4.1 Flash `high` | Coordination (Opus); implementation; review (not DeepSeek alone, see Who reviews). DeepSeek takes most of the ordinary work |
-| 3 | Claude Sonnet 5.6; `gpt-6.1-terra` | Research, reading code, documents |
+| 2 | Claude Opus 5.6; `gpt-6.2-sol` | Coordination (Opus); implementation with open decisions; review |
+| 3 | Claude Sonnet 5.6; `gpt-6.1-terra`; DeepSeek V4.1 Flash `high` | Research, reading code, documents; implementation with a pinned spec (DeepSeek takes most of it) |
 | 4 | Claude Haiku 5.5; DeepSeek V4.1 Flash `low` | Mechanical and bulk work |
 
 - `gpt-6.2-sol`, Sonnet 5.6, terra and Haiku were not in the December tests; their level is a
@@ -51,9 +51,9 @@ the author. There is no order among those that qualify: take the one with quota 
 
 - **Claude Fable 5.2 is the exception: it does not review**, only because of its price ($4 to $7 a
   review against $1 to $1.50 for Astra or Opus). When its price comes down, it reviews like the others.
-- DeepSeek V4.1 Flash is on level 2 for writing code, not as the only reviewer: on two drafts it
-  found 2 of the known causes a review on average against 3.3 for Opus, and it missed a wrong
-  result twice. What it reports is real, so it may review in addition to one of the above.
+- DeepSeek V4.1 Flash `high` is on level 3, so it does not review: on two drafts it found 2 of the
+  known causes a review on average against 3.3 for Opus, and it missed a wrong result twice. What
+  it reports is real, so it may be asked for an extra review beside one of the above.
 - When none of them has quota left: wait, or ask the user; a review by the author's own vendor
   is not an independent one, and the report says so.
 
@@ -86,7 +86,8 @@ Only what was measured. "Not tested" means no claim either way.
 | Review | see Who reviews above | | high | see Who reviews above |
 
 DeepSeek as implementer (the user's decisions: 2026-11-18, in use next to Sonnet; 2026-12-23,
-first choice for ordinary work, on Opus's level). The terms:
+first choice for ordinary work; 2026-12-26, level 3 after the review test, still first choice for
+pinned work). The terms:
 
 - Write code with it at `high`. `low` had real bugs in both December tasks (quality 6.0
   against 7.8) and is for mechanical and bulk work only.
@@ -269,8 +270,8 @@ The kit's own test (`tools/model_bench/`, results in `tools/model_bench/results/
   Flash through a relay and opencode, judged afresh together with the eight above
   (`results/2026-12-22-cn.md`, score table `2026-12-22-cn-table.png`). DeepSeek `high`: quality
   7.8, overall 7.8, $0.06 for both tasks; `low`: 6.0, 6.5, $0.03. Opus 5.6 in the same round:
-  9.3 at both levels. DeepSeek is on level 2 for its cost and its results on pinned work, by the
-  user's decision, not because the quality is equal.
+  9.3 at both levels. DeepSeek was put on level 2 for its cost and its results on pinned work, by the
+  user's decision, not because the quality is equal (level 3 since 2026-12-26).
 - 2026-12-23, `deepseek-flash` at `high` through dsh, the same two tasks, one run each, to check
   the official API after the relay round; not judged blind, no quality score. Hidden checks 80/80
   and 188/188, 97 and 176 seconds, $0.05 in all. One known bug found with the earlier probes: it
