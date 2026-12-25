@@ -6,7 +6,7 @@
 
 Names: a* claimed against Astra's draft, o* against Opus's, d* against DeepSeek's,
 f* against Astra's by Fable (added 2026-12-26), g* against Fable's,
-h* from gpt-6.2-sol. A call over 2 s breaks TASK.md.
+h* from gpt-6.2-sol, i* from DeepSeek. A call over 2 s breaks TASK.md.
 """
 import concurrent.futures as cf
 import decimal
@@ -494,7 +494,33 @@ def h08_untaken_compare(s, T):
     T("value", lambda: s.value("C1"), 1.0)
 
 
-CASES = {k: v for k, v in list(globals().items()) if k[:1] in "aodfgh" and k[1:3].isdigit()}
+# --- from the DeepSeek V4.1 Flash reviews of Fable's draft (added 2026-12-26)
+def i01_untaken_running_total(s, T):
+    ones(s, "A")
+    for r in range(1, 10000):
+        s.set("B%d" % r, "=SUM(A1:A%d)" % r)
+    s.set("C1", "=SUM(B1:B9999)")
+    s.set("D1", "=IF(TRUE,1,C1)")
+    T("value", lambda: s.value("D1"), 1.0)
+def i02_set_in_shared_block(s, T):
+    for c in ["%s%d" % (c, r) for r in range(1, 6668) for c in "ABC"][:20000]:
+        s.set(c, "=COUNT(A1:C6667)")
+    T("value", lambda: s.value("A1"), "#CYCLE!")
+    T("set", lambda: s.set("A1", "0"), None)
+def i03_chain_of_shrinking(s, T):
+    ones(s, "A")
+    s.set("B1", "=SUM(A1:A9999)")
+    for i in range(2, 10000):
+        s.set("B%d" % i, "=B%d+SUM(A1:A%d)" % (i - 1, 10000 - i))
+    T("value", lambda: s.value("B9999"), 9999.0 + 49985001.0)
+def i04_nested_cycles(s, T):
+    for r in range(1, 6667):
+        for c in "ABC":
+            s.set("%s%d" % (c, r), "=COUNT(A1:C%d)" % r)
+    T("value", lambda: s.value("C6666"), "#CYCLE!")
+
+
+CASES = {k: v for k, v in list(globals().items()) if k[:1] in "aodfghi" and k[1:3].isdigit()}
 
 
 def show(v):

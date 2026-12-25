@@ -132,3 +132,20 @@ Two reviews at `high` of each draft, same task and brief, neutral folder names.
 - Time per review 2 to 4 minutes. Cost about $0.15 to $0.28, at the price of `gpt-6.1-sol`; the
   price of 6.2 was not looked up.
 - Caveats as above: one draft per author, causes grouped by Opus 5.6.
+
+## Added 2026-12-26: DeepSeek V4.1 Flash as reviewer of Fable's draft
+
+Asked by the user, to decide whether it can review as a level 2 model. Two reviews at `high`,
+through dsh. The bar was set before the results came in:
+
+| Bar | Result | Met |
+|---|---|---|
+| At least 3 causes a review on average, as Opus 5.6 on this draft | 2 / 3 of 11 | no |
+| The most serious bug (an edit that takes over 20 s) in at least one review | in the second | yes |
+| No false alarm | cases `i01` to `i04` and `g02`, all reproduce | yes |
+
+- It found the serious bug that both Opus reviews missed. Nothing new: every cause was known.
+- Over both drafts it averages 2.0 causes a review, Opus 3.3.
+- 7 to 9 minutes and $0.07 a review, off-peak (twice that at peak).
+- Two reviews of one draft: 2.5 against 3 is within the noise. The missed wrong result in Astra's
+  draft (both reviews of 2026-12-25) weighs more.
