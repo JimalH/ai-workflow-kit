@@ -1,6 +1,6 @@
 # Model Map
 
-Last updated: 2026-12-23
+Last updated: 2026-12-25
 Next re-test due: by 2027-03 (every one to three months, or when a model is taken into use or retired)
 
 Which tool, model and reasoning effort fills each tier of the AI rules (Section 6, Model
@@ -261,6 +261,13 @@ The kit's own test (`tools/model_bench/`, results in `tools/model_bench/results/
   the official API after the relay round; not judged blind, no quality score. Hidden checks 80/80
   and 188/188, 97 and 176 seconds, $0.05 in all. One known bug found with the earlier probes: it
   rejects a valid version whose number has 5,000 digits.
+- 2026-12-25, who can review whom (`results/2026-12-25-review-matrix.md`): `gpt-6.3-astra`, Opus
+  5.6 and DeepSeek V4.1 Flash at `high`, each reviewing every draft of the spreadsheet task
+  twice, without knowing the author. No false alarm: all 41 bug claims with a concrete input
+  reproduced. Share of the known causes found per review: Astra 88 %, Opus 40 %, DeepSeek 28 %.
+  On Astra's own draft Opus found the most serious bug both times and one that Astra missed;
+  DeepSeek missed the serious one both times. So a review from a weaker model adds to a strong
+  one and does not replace it. One task, mostly about speed limits.
 - Claude Sonnet 5.6 and `gpt-6.2-sol` are in use under the newest-version rule, not yet tested
   with the kit.
 

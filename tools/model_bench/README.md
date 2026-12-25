@@ -18,6 +18,7 @@ strength and this test to check it holds in your own tools.
 | `tasks/<task>/hidden/` | `hidden_check.py` (the hidden cases) and `reference.py`; `semrange` also has `--selftest`, which checks the reference against the hand-written answers |
 | `tasks/<task>/task.json`, `probe.py` | The deliverable file names, the line describing the hidden check, and edge probes reported to the reviewers |
 | `run_one.ps1` | One run: one task, tool, model and effort, in its own folder |
+| `run_flow.py`, `run_matrix.py` | Review rounds: a draft alone, self-reviewed or cross-reviewed; every model reviewing every model's draft, blind. Usage at the top of each file |
 | `opencode.json` | For `-Tool opencode`: what a run may do, and the `low`/`high`/`max` levels of the `newapi` models. The provider and its key live in the user's own opencode setup. `-Model` is `newapi/<id>` |
 | `collect.py` | Table of time, tokens, cost, hidden check, probes, own tests; `--judge` builds the blind package |
 | `JUDGE.md` | The reviewers' brief (`{N}`, `{LAST}`, `{IMPL}`, `{TESTS}` are filled in by `collect.py`) |

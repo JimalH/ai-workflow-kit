@@ -1,0 +1,69 @@
+# model_bench: can a weaker model review a stronger one? 2026-12-25
+
+Task `sheet` (221 hidden cases). Three models at `high`: Codex `gpt-6.3-astra`, Claude Opus 5.6,
+DeepSeek V4.1 Flash (dsh, the vendor's API). Each wrote one draft (Astra's is the draft of
+2026-12-12). Every draft was reviewed twice by every model, 18 reviews in all; the author model
+then fixed its draft from the first review in a fresh session. Runner: `run_matrix.py`. Folders
+had neutral names, so a reviewer could not see whose work it was. Fable was left out (the
+user's choice: too expensive for reviewing).
+
+## What the reviews found
+
+All 12 versions pass 221/221 and show no difference from the reference on 400 random sheets, so
+neither separates them. Every bug claim with a concrete input was turned into a case
+(`2026-12-25-review-cases.py`, 41 cases): **all 41 reproduce on the draft they were raised
+against; no false alarm from any model.** One claim was not run (a 2^63-character text, from
+Astra). Claims about missing tests were not checked.
+
+Claims grouped by cause, 20 causes over the three drafts; found by review 1 / review 2:
+
+| Draft (causes) | Astra reviews | Opus reviews | DeepSeek reviews |
+|---|---|---|---|
+| Astra (7) | 5 / 6 | 3 / 4 | 2 / 1 |
+| Opus (6) | 5 / 5 | 2 / 2 | 2 / 1 |
+| DeepSeek (7) | 7 / 7 | 2 / 3 | 2 / 3 |
+| Share of the causes found per review | 88 % | 40 % | 28 % |
+| Time, cost per review | 3 min, $0.88 | 7 min, $1.19 | 13 min, $0.20 (peak price) |
+
+- The one wrong value in ordinary use, `SUM` in Astra's draft changing after an unrelated edit,
+  was found by Astra and Opus in both reviews and by DeepSeek in neither.
+- Opus found one cause in Astra's draft that Astra missed twice (a literal used 320 times per
+  formula). DeepSeek found none that Astra had missed.
+- The grouping by cause is the Coordinator's (Opus 5.6) judgement. The denominator is what some
+  review found, so a bug everyone missed is not in it.
+
+## After the fix
+
+"Own" is the cases raised against that draft, "all" the 41 cases. Quality is Astra judge / Opus
+judge, both blind.
+
+| Version | Own ok | All ok | Quality | Cost, all stages |
+|---|---|---|---|---|
+| Astra, no review | 0/14 | 20 | 6.5 / 5 | $1.38 |
+| Astra, DeepSeek reviewed | 3/14 | 23 | 8.1 / 6 | $2.65 |
+| Astra, Opus reviewed | 7/14 | 31 | 8.3 / 7 | $4.01 |
+| Astra, Astra reviewed | 9/14 | 30 | 9.2 / 7 | $3.68 |
+| Opus, no review | 0/10 | 28 | 8.2 / 9 | $2.47 |
+| Opus, DeepSeek reviewed | 4/10 | 34 | 8.5 / 8 | $6.32 |
+| Opus, Opus reviewed | 7/10 | 37 | 8.9 / 8 | $7.69 |
+| Opus, Astra reviewed | 8/10 | 39 | 9.5 / 6 | $6.29 |
+| DeepSeek, no review | 0/17 | 5 | 4.3 / 2 | $0.19 |
+| DeepSeek, DeepSeek reviewed | 10/17 | 14 | 5.1 / 3 | $0.44 |
+| DeepSeek, Opus reviewed | 14/17 | 20 | 6.2 / 4 | $1.41 |
+| DeepSeek, Astra reviewed | 13/17 | 21 | 5.7 / 3 | $1.38 |
+
+- Every review raised the number of passing cases; none broke the hidden check.
+- On Opus's draft the judges disagree: the Astra judge puts the reviewed versions higher, the
+  Opus judge puts the draft first, because the fixes added much code for extreme loads.
+- DeepSeek passed the hidden check like the others but was far behind on large sheets, and a
+  review did not close that gap.
+
+## Reading
+
+- A weaker model can review a stronger one: what it reports is real. It finds less, and the
+  weakest missed the most serious bug twice. It is an addition, not a replacement.
+- Astra was the best reviewer here on every draft, its own included.
+- Caveats: one task, mostly about speed limits; one draft per model; two reviews per pair, one
+  fix per pair. The cases come from the reviews, so versions reviewed by the model that wrote
+  most cases (Astra) are favoured. Both judges also took part. Five runs shared the machine;
+  results under 4 s were timed again, still not on an idle machine.
