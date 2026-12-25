@@ -219,10 +219,10 @@ verifies, and does not pick the strongest model for everything.
   failure. Higher effort always costs more time and tokens and is not reliably better.
 - Review crosses vendors. A model reviewing work from its own vendor scores it higher than
   an outside reviewer does; a same-vendor review does not count as the independent review.
-- Work of any level is reviewed by a model from the top two levels of the map; the reviewer may
-  be of a lower level than the author. The map names the models that qualify and any it leaves
-  out (for example one too expensive to review with). With no such model available, wait or ask
-  the user.
+- Any model from the top two levels of the map may review any work, as long as it is from another
+  vendor than the author; the levels of the two are not compared. The map names any model it
+  leaves out (for example one too expensive to review with). With no such model available, wait
+  or ask the user.
 - The map marks some models "verify always": their report is never accepted without the
   Coordinator's own checks, however confident it reads.
 - Keeping the map current: update it when a model is taken into use or retired, and re-test

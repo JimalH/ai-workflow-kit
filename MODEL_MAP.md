@@ -39,16 +39,18 @@ out; which of them goes first for a kind of work is in the Map below.
 
 ## Who reviews
 
-Set by the user, 2026-12-26. All work, of any level, is reviewed by a model of level 1 or 2 from
-another vendor than the author. Within the two levels the reviewer may be of a lower level than
-the author. There is no order among those that qualify: take the one with quota to spare.
+Set by the user, 2026-12-26. Any model of level 1 or 2 may review any work, as long as it is from
+another vendor than the author. The levels of author and reviewer are not compared, and there is
+no order among those that qualify: take the one with quota to spare.
 
-| Author | Reviewer, at `high` |
+| Author | Reviewer |
 |---|---|
 | A Claude model | `gpt-6.3-astra` or `gpt-6.2-sol` |
 | An OpenAI model | Claude Opus 5.6 |
 | A DeepSeek model | `gpt-6.3-astra`, `gpt-6.2-sol` or Claude Opus 5.6 |
 
+- The effort is not fixed: it is chosen for each review by the weight of the work, as for any other
+  work (AI rules, Model Assignment). The review tests under Evidence were run at `high`.
 - **Claude Fable 5.2 is the exception: it does not review**, only because of its price ($4 to $7 a
   review against $1 to $1.50 for Astra or Opus). When its price comes down, it reviews like the others.
 - DeepSeek V4.1 Flash `high` is on level 3, so it does not review: on two drafts it found 2 of the
@@ -83,7 +85,7 @@ Only what was measured. "Not tested" means no claim either way.
 | Research, reading code, documents | Claude Code (subagent) | Claude Sonnet 5.6 | medium | Codex CLI, gpt-6.1-terra, medium |
 | Mechanical work: scaffolding, config, running tests and reporting | Claude Code (subagent) | Claude Haiku 5.5 | low | dsh, deepseek-flash, low |
 | Token-heavy bulk work; long unattended runs | dsh | deepseek-flash | low | Claude Haiku 5.5 |
-| Review | see Who reviews above | | high | see Who reviews above |
+| Review | see Who reviews above | | by the weight of the work | see Who reviews above |
 
 DeepSeek as implementer (the user's decisions: 2026-11-18, in use next to Sonnet; 2026-12-23,
 first choice for ordinary work; 2026-12-26, level 3 after the review test, still first choice for
