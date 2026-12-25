@@ -1,6 +1,6 @@
 # Model Map
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 Next re-test due: by 2027-03 (every one to three months, or when a model is taken into use or retired)
 
 Which tool, model and reasoning effort fills each tier of the AI rules (Section 6, Model
@@ -268,6 +268,10 @@ The kit's own test (`tools/model_bench/`, results in `tools/model_bench/results/
   On Astra's own draft Opus found the most serious bug both times and one that Astra missed;
   DeepSeek missed the serious one both times. So a review from a weaker model adds to a strong
   one and does not replace it. One task, mostly about speed limits.
+- 2026-12-26, Fable 5.2 against Opus 5.6 as reviewer of the same Astra draft, two reviews each
+  (same results file): of 7 known causes Fable found 2 and 3, Opus 3 and 4; Fable found none
+  that Opus missed. After Astra's fix both lines pass 33 of 45 cases. Fable took 23 minutes and
+  $5.86 a review, Opus 6 minutes and $1.23. One draft; the count is within the noise.
 - Claude Sonnet 5.6 and `gpt-6.2-sol` are in use under the newest-version rule, not yet tested
   with the kit.
 

@@ -4,7 +4,8 @@
   python 2026-12-25-review-cases.py --all <runs folder> <out.json>
   python 2026-12-25-review-cases.py --fuzz <runs folder> <reference.py> <seeds>
 
-Names: a* claimed against Astra's draft, o* against Opus's, d* against DeepSeek's. A call over 2 s breaks TASK.md.
+Names: a* claimed against Astra's draft, o* against Opus's, d* against DeepSeek's,
+f* against Astra's by Fable (added 2026-12-26). A call over 2 s breaks TASK.md.
 """
 import concurrent.futures as cf
 import decimal
@@ -324,7 +325,38 @@ def d17_running_total(s, T):
     T("value", lambda: s.value("C1"), 9999.0)
 
 
-CASES = {k: v for k, v in list(globals().items()) if k[:1] in "aod" and k[1:3].isdigit()}
+# --- against Astra's draft, from the Fable reviews added on 2026-12-26
+def f01_false_overflow(s, T):
+    for i, v in enumerate(("-1e308", "-5e307", "1e308", "1e308", "-5e307"), 1):
+        s.set("A%d" % i, v)
+    s.set("C1", "=SUM(A1:A5)")
+    T("before", lambda: s.value("C1"), 0.0)
+    s.set("E9", "7")
+    T("after", lambda: s.value("C1"), 0.0)
+def f02_80_random_ranges(s, T):
+    ones(s, "A")
+    rnd = random.Random(5)
+    for r in range(1, 10000):
+        w = (sorted((rnd.randint(1, 9999), rnd.randint(1, 9999))) for _ in range(80))
+        s.set("B%d" % r, "=SUM(" + ",".join("A%d:A%d" % (a, b) for a, b in w) + ")")
+    s.set("C1", "=SUM(B1:B9999)")
+    T("value", lambda: s.value("C1"), None)
+def f03_sum_plus_minus_chain(s, T):
+    cs = chain(20000)
+    s.set(cs[0], "1")
+    for p, c in zip(cs, cs[1:]):
+        n = (1000 - len("=SUM(1)")) // (2 * len(p) + 3)
+        s.set(c, "=SUM(" + ("%s,-%s," % (p, p)) * min(n, 100) + "1)")
+    T("value", lambda: s.value(cs[-1]), 1.0)
+def f04_if49_chain(s, T):
+    cs = chain(20000)
+    s.set(cs[0], "1")
+    for p, c in zip(cs, cs[1:]):
+        s.set(c, "=" + "IF(TRUE," * 49 + p + "+1" + ",0)" * 49)
+    T("value", lambda: s.value(cs[-1]), 20000.0)
+
+
+CASES = {k: v for k, v in list(globals().items()) if k[:1] in "aodf" and k[1:3].isdigit()}
 
 
 def show(v):

@@ -67,3 +67,28 @@ judge, both blind.
   fix per pair. The cases come from the reviews, so versions reviewed by the model that wrote
   most cases (Astra) are favoured. Both judges also took part. Five runs shared the machine;
   results under 4 s were timed again, still not on an idle machine.
+
+## Added 2026-12-26: Claude Fable 5.2 as reviewer of Astra's draft
+
+At the user's request, two Fable reviews at `high` of the same draft: the one of the 2026-12-12
+round (`review-astra-cross`, same file, task and brief) and a new one, under a neutral folder name.
+
+| Reviewer of Astra's draft | Causes found, of 7 (review 1 / 2) | Time per review | Cost per review |
+|---|---|---|---|
+| Claude Fable 5.2 | 2 / 3 | 23 min | $5.86 ($4.89, $6.83) |
+| Claude Opus 5.6 | 3 / 4 | 6 min | $1.23 ($1.18, $1.29) |
+
+- Both found the `SUM` bug in both reviews. Fable's first review hedged it as an order question;
+  its second had the best proof of all reviews (a false `#NUM!` where every order in the task's
+  own terms gives 0).
+- Fable found no cause that Opus missed. Opus found one that Fable did not confirm (the repeated
+  literal; Fable's first review saw it but had no input over the limit).
+- Fable's "many ranges in one formula" is counted with the two-dimensional ranges, as Opus's
+  90-window input was. Counted on its own, Fable's second review has 4.
+- Four inputs from Fable's reviews were added as cases `f01` to `f04`. Three reproduce;
+  `f04`, which Fable itself called marginal, measures 1.96 to 2.04 s.
+- After Astra's fix, one fix each: 33 of 45 cases pass with either review. Fable's led to the
+  faster ranges, Opus's to two more of the deeply nested chains.
+- Caveats: one draft, two reviews each; the difference in the number found is within the noise,
+  the difference in cost and time is not. The grouping was made by Opus 5.6, which is one of the
+  two compared here.
