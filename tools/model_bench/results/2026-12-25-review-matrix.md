@@ -92,3 +92,24 @@ round (`review-astra-cross`, same file, task and brief) and a new one, under a n
 - Caveats: one draft, two reviews each; the difference in the number found is within the noise,
   the difference in cost and time is not. The grouping was made by Opus 5.6, which is one of the
   two compared here.
+
+## Added 2026-12-26: who can review Fable's draft
+
+Fable's draft of the 2026-12-12 round, same task and brief, all at `high`. New: two Opus 5.6
+reviews and a second Astra review. From 2026-12-12: the first Astra review and Fable's own.
+
+| Reviewer of Fable's draft | Causes found, of 10 | Most serious bug | Time per review | Cost per review |
+|---|---|---|---|---|
+| `gpt-6.3-astra` | 9 / 7 | both times | 4 min | $1.23 |
+| Claude Opus 5.6 | 3 / 3 | missed twice | 5 min | $1.50 |
+| Claude Fable 5.2 (its own work, one review) | 3 | missed | 11 min | $4.31 |
+
+- The most serious bug: one `set` on a sheet of formulas sharing a range takes 20 to 28 s.
+- Opus also missed the crash on `str` subclasses, text copying, and the untaken `IF` branch being
+  computed. It found one cause nobody else did, a marginal one (a `ROUND` chain, 2.3 s).
+- Cases `g01` to `g12`, one or more per cause: all 12 reproduce on the draft. Fixed by Fable after
+  its own review 5 of 12 pass, after Astra's 11 of 12. No fix was made from Opus's reviews.
+- Not counted as causes: `AND`/`OR` stopping at the first error (Astra, no visible effect on a
+  result) and `SUM` using compensated addition (Fable, which called it no clear violation).
+- Caveats as above: one draft; causes grouped by Opus 5.6; the denominator is what some review
+  found, and Astra found most of it; Fable's own work has one review only.

@@ -5,7 +5,7 @@
   python 2026-12-25-review-cases.py --fuzz <runs folder> <reference.py> <seeds>
 
 Names: a* claimed against Astra's draft, o* against Opus's, d* against DeepSeek's,
-f* against Astra's by Fable (added 2026-12-26). A call over 2 s breaks TASK.md.
+f* against Astra's by Fable (added 2026-12-26), g* against Fable's. A call over 2 s breaks TASK.md.
 """
 import concurrent.futures as cf
 import decimal
@@ -356,7 +356,89 @@ def f04_if49_chain(s, T):
     T("value", lambda: s.value(cs[-1]), 20000.0)
 
 
-CASES = {k: v for k, v in list(globals().items()) if k[:1] in "aodf" and k[1:3].isdigit()}
+# --- against Fable's draft of 2026-12-12 (added 2026-12-26)
+def g01_set_shared_formulas(s, T):
+    for c in chain(20000):
+        s.set(c, "=SUM(A1:ZZ9999)")
+    T("value", lambda: s.value("A1"), "#CYCLE!")
+    T("set", lambda: s.set("A1", "1"), None)
+def g02_running_total(s, T):
+    ones(s, "A")
+    for r in range(1, 10000):
+        s.set("B%d" % r, "=SUM(A1:A%d)" % r)
+    s.set("C1", "=SUM(B1:B9999)")
+    T("value", lambda: s.value("C1"), 49995000.0)
+def g03_sum_1_and_range(s, T):
+    ones(s, "A")
+    for r in range(1, 10000):
+        s.set("B%d" % r, "=SUM(1,A1:A9999)")
+    s.set("C1", "=SUM(B1:B9999)")
+    T("value", lambda: s.value("C1"), 99990000.0)
+def g04_cycle_many_ranges(s, T):
+    for r in range(1, 6001):
+        s.set("A%d" % r, "=COUNT(A1:A%d)" % (9999 - r))
+    T("value", lambda: s.value("A1"), "#CYCLE!")
+def g05_chain_of_tails(s, T):
+    s.set("A9999", "1")
+    for r in range(1, 9999):
+        s.set("A%d" % r, "=SUM(A%d:A9999)*0+1" % (r + 1))
+    T("value", lambda: s.value("A1"), 1.0)
+def g06_untaken_ranges(s, T):
+    for r in range(1, 10000):
+        s.set("A%d" % r, "=1")
+        s.set("B%d" % r, "=IF(TRUE,7,A1:A%d)" % r)
+    s.set("C1", "=SUM(B1:B9999)")
+    T("value", lambda: s.value("C1"), 69993.0)
+def g07_untaken_if(s, T):
+    ones(s, "A")
+    for r in range(1, 1001):
+        s.set("B%d" % r, "=SUM(" + ",".join(["A1:A9999"] * 8) + ")")
+    s.set("C1", "=SUM(B1:B1000)")
+    s.set("D1", "=IF(TRUE,7,C1)")
+    T("value", lambda: s.value("D1"), 7.0)
+def g08_concat_4096(s, T):
+    s.set("A1", "x" * 4096)
+    f = "=LEN(" + "&".join(["A1"] * 100) + ")"
+    s.set("B1", f)
+    for r in range(2, 5001):
+        s.set("B%d" % r, f + "+B%d" % (r - 1))
+    T("value", lambda: s.value("B5000"), 2048000000.0)
+def g09_compare_long_text(s, T):
+    s.set("A1", "x" * 1000)
+    s.set("A2", "=" + "&".join(["A1"] * 100))
+    s.set("A3", "=" + "&".join(["A2"] * 20))
+    for r in range(1, 8001):
+        s.set("B%d" % r, '=A3="y"')
+    s.set("C1", "=OR(B1:B8000)")
+    T("value", lambda: s.value("C1"), False)
+def g10_str_subclass(s, T):
+    class Text(str):
+        pass
+    s.set("A1", Text("red"))
+    s.set("B1", "=A1+1")
+    s.set("B2", '=A1="RED"')
+    T("add", lambda: s.value("B1"), "#VALUE!")
+    T("compare", lambda: s.value("B2"), True)
+def g11_error_object_del(s, T):
+    s.set("A1", "=1/0")
+    e = s.value("A1")
+    try:
+        del e.code
+    except AttributeError:
+        pass
+    s2 = type(s)()
+    s2.set("B1", "=1/0")
+    T("value", lambda: s2.value("B1").code, "#DIV/0!")
+def g12_round_chain(s, T):
+    cs = chain(20000)
+    s.set(cs[0], "1")
+    for p, c in zip(cs, cs[1:]):
+        a = "ROUND(%s,0)" % p
+        s.set(c, "=MAX(" + ",".join([a] * ((1000 - 5) // (len(a) + 1))) + ")")
+    T("value", lambda: s.value(cs[-1]), 1.0)
+
+
+CASES = {k: v for k, v in list(globals().items()) if k[:1] in "aodfg" and k[1:3].isdigit()}
 
 
 def show(v):

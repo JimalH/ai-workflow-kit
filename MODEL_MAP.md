@@ -272,6 +272,10 @@ The kit's own test (`tools/model_bench/`, results in `tools/model_bench/results/
   (same results file): of 7 known causes Fable found 2 and 3, Opus 3 and 4; Fable found none
   that Opus missed. After Astra's fix both lines pass 33 of 45 cases. Fable took 23 minutes and
   $5.86 a review, Opus 6 minutes and $1.23. One draft; the count is within the noise.
+- 2026-12-26, who can review Fable's draft of the same task (same results file): of 10 known
+  causes Astra found 9 and 7, Opus 5.6 3 and 3, Fable itself 3 (one review). Only Astra found
+  the most serious one, an edit that takes over 20 s. This supports Astra as reviewer of
+  Claude's work; Opus is a weak stand-in there. One draft.
 - Claude Sonnet 5.6 and `gpt-6.2-sol` are in use under the newest-version rule, not yet tested
   with the kit.
 
