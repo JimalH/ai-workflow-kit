@@ -23,9 +23,11 @@ A Claude Code mod: one band above the prompt with the session's clock and limits
 
 ## Tool
 
-`usage` (`mcp__jimal-session__usage`, no input): the band's figures as text for the model, so Claude can answer "how much of my limit is left?" in the CLI too, where it cannot see the band: each rate-limit window with its percent used, percent left and time until it resets; the prompt cache (cold, warm with the time left, or expired); the context window fill; the session's cost where the host keeps one; and whether Keep warm and Auto-compact are on. A fresh reading is taken from the host; the band's last one stands in where there is none.
+`usage` (`mcp__jimal-session__usage`, no input): the band's figures as text for the model, so Claude can answer "how much of my limit is left?" in the CLI too, where it cannot see the band: each rate-limit window with its percent used, percent left and time until it resets; the prompt cache (cold, warm with the time left, or expired); the context window fill; the session's cost where the host keeps one; and which switches are on (with the time Keep warm ends). A fresh reading is taken from the host; the band's last one stands in where there is none.
 
 `compact_context` (`mcp__jimal-session__compact_context`, optional `resend_prompt`): the model compacts the conversation at a moment it chooses, once its reply ends; with `resend_prompt` true, before answering your latest prompt, which is then sent again. Registered whether Auto-compact is on or not (a tool list that changes mid-session would cost the prompt cache); off, a call changes nothing and says so.
+
+`set_switch` (`mcp__jimal-session__set_switch`, `switch` and `on`): turns Keep warm, Auto-compact, Fix English, In reply, In pane or Shape prompt on or off, as a click in Details does, when you ask for it in words ("turn on Keep warm"): for a phone, a remote screen or a cloud session, where the band cannot be seen. The model is told to use it only on your word. Auto-update is not among them: it installs new code, so it stays a click of your own.
 
 ## Commands
 
@@ -269,3 +271,7 @@ claude plugin install jimal-session --marketplace JimalH/ai-workflow-kit
 - `Handoff all` is now `Compact all`.
 - Keep warm no longer turns the other switch off: while it is on, it takes the cache's last minute.
 - The band no longer asks about Claude Code's own idle compaction: the two do not get in each other's way.
+
+## Changes (0.16.0)
+
+- `set_switch` tool: ask in words to turn a switch on or off, from anywhere. The `usage` tool lists every switch.

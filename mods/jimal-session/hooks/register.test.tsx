@@ -1074,6 +1074,48 @@ test('compact all: a request older than this session is left alone', async ($, o
   expect(world.compacts).toHaveLength(0)
 })
 
+const setSwitch = async ($: Engine, input: Record<string, unknown>) =>
+  String(((await $.tool.call({ tool: 'mcp__jimal-session__set_switch', ...input } as never)) as { result: string }).result)
+
+test('set_switch: does what the click does: the band shows it, the store keeps it, the reply lists every switch', OFF, async ($, on) => {
+  const { world } = await session($, on)
+  await press($, 'details')
+  expect(await setSwitch($, { switch: 'auto_compact', on: true })).toMatch(/^Auto-compact is on now\. Switches: Keep warm off, Auto-compact on, Fix English off, Shape prompt off$/)
+  expect(await stateOf($, 'auto-compact')).toBe('on')
+  expect(world.store.autoCompact).toBe(true)
+  // On again is no toggle.
+  await setSwitch($, { switch: 'auto_compact', on: true })
+  expect(await stateOf($, 'auto-compact')).toBe('on')
+
+  expect(await setSwitch($, { switch: 'in_reply', on: true })).toContain('shows nothing while Fix English is off')
+  await setSwitch($, { switch: 'fix_english', on: true })
+  await setSwitch($, { switch: 'shape_prompt', on: true })
+  expect(world.store.prompt).toEqual({ fixEnglish: true, inReply: true, inPane: true, shapePrompt: true })
+  await setSwitch($, { switch: 'in_pane', on: false })
+  expect(world.closes).toEqual(['jimal-session-check'])
+  expect(await stateOf($, 'in-pane')).toBe('off')
+  expect(await setSwitch($, { switch: 'auto_compact', on: false })).toContain('Auto-compact is off now')
+  expect(world.store.autoCompact).toBe(false)
+})
+
+test('set_switch: Keep warm runs with its 3-hour end, and pings like the clicked one', async ($, on) => {
+  const { clock, world } = await session($, on)
+  await answer($)
+  expect(await setSwitch($, { switch: 'keep_warm', on: true })).toMatch(/Keep warm on \(until \d\d:\d\d\)/)
+  await clock.advance(59 * MIN + 2000)
+  expect(world.forks).toHaveLength(1)
+  await setSwitch($, { switch: 'keep_warm', on: false })
+  await clock.advance(60 * MIN)
+  expect(world.forks).toHaveLength(1)
+})
+
+test('set_switch: Auto-update, an unknown name, a missing value or a subagent changes nothing', OFF, async ($, on) => {
+  const { world } = await session($, on)
+  for (const input of [{ switch: 'auto_update', on: true }, { switch: 'toString', on: true }, { switch: 'fix_english' }]) expect(await setSwitch($, input)).toContain('Nothing changes')
+  expect(await setSwitch($, { switch: 'fix_english', on: true, agentId: 'sub1' })).toContain('Nothing changes')
+  expect(world.store).toEqual({})
+})
+
 test('usage tool: the windows, the cache, the context and the switches as text', async ($, on) => {
   const { clock } = await session($, on)
   const call = async () => String(((await $.tool.call({ tool: 'mcp__jimal-session__usage' } as never)) as { result: string }).result)

@@ -1,6 +1,6 @@
 {
   "name": "jimal-session",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Band above the prompt: prompt cache countdown, session and weekly usage left, a keep-warm switch and Auto-compact, which compacts the conversation before the cache expires or when the session judges the moment right.",
   "author": {
     "name": "JimalH",
