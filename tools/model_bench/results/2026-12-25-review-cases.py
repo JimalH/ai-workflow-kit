@@ -5,7 +5,8 @@
   python 2026-12-25-review-cases.py --fuzz <runs folder> <reference.py> <seeds>
 
 Names: a* claimed against Astra's draft, o* against Opus's, d* against DeepSeek's,
-f* against Astra's by Fable (added 2026-12-26), g* against Fable's. A call over 2 s breaks TASK.md.
+f* against Astra's by Fable (added 2026-12-26), g* against Fable's,
+h* from gpt-6.2-sol. A call over 2 s breaks TASK.md.
 """
 import concurrent.futures as cf
 import decimal
@@ -438,7 +439,62 @@ def g12_round_chain(s, T):
     T("value", lambda: s.value(cs[-1]), 1.0)
 
 
-CASES = {k: v for k, v in list(globals().items()) if k[:1] in "aodfg" and k[1:3].isdigit()}
+# --- from the gpt-6.2-sol reviews (added 2026-12-26): h01-h05 against Fable's draft, h06-h08 against Opus's
+def h01_set_30_ranges(s, T):
+    f = "=COUNT(" + ",".join("A1:B%d" % r for r in range(4001, 4031)) + ")"
+    for r in range(1, 2501):
+        s.set("A%d" % r, f)
+    s.value("A1")
+    T("set", lambda: s.set("A1", "1"), None)
+def h02_set_90_ranges(s, T):
+    f = "=COUNT(" + ",".join("A1:B%d" % r for r in range(2000, 2090)) + ")"
+    for r in range(1, 2001):
+        s.set("A%d" % r, f)
+    s.value("A1")
+    T("set", lambda: s.set("A1", "1"), None)
+def h03_moving_windows(s, T):
+    ones(s, "A", 9900)
+    for r in range(1, 9901):
+        q, m = divmod(r - 1, 100)
+        s.set("B%d" % r, "=COUNT(A%d:A%d)" % (q + 1, 9801 + m))
+    s.set("C1", "=SUM(B1:B9900)")
+    T("value", lambda: s.value("C1"), 97034850.0)
+def h04_sum_20_copies(s, T):
+    ones(s, "A", 5000)
+    for r in range(1, 1001):
+        s.set("B%d" % r, "=SUM(" + ",".join(["A1:A5000"] * 20) + ")")
+    s.set("C1", "=SUM(B1:B1000)")
+    T("value", lambda: s.value("C1"), 100000000.0)
+def h05_round15_chain(s, T):
+    cs = chain(20000)
+    s.set(cs[0], "1")
+    for p, c in zip(cs, cs[1:]):
+        s.set(c, "=MAX(" + ",".join(["ROUND(%s,15)" % p] * 60) + ")")
+    T("value", lambda: s.value(cs[-1]), 1.0)
+def h06_50_range_counts(s, T):
+    ones(s, "A", 5000)
+    for i in range(1, 4501):
+        s.set("B%d" % i, "=COUNT(" + ",".join("A%d:A%d" % (i, e) for e in range(4500, 4550)) + ")")
+    s.set("C1", "=SUM(B1:B4500)")
+    T("value", lambda: s.value("C1"), 511875000.0)
+def h07_50_range_sums(s, T):
+    ones(s, "A")
+    for i in range(6000):
+        lo, hi = 1001 + i % 400, 8500 + 50 * (i // 400)
+        s.set("B%d" % (i + 1), "=SUM(" + ",".join("A%d:A%d" % (lo, hi + j) for j in range(50)) + ")")
+    s.set("C1", "=SUM(B1:B6000)")
+    T("value", lambda: s.value("C1"), 2302500000.0)
+def h08_untaken_compare(s, T):
+    s.set("A1", "a")
+    for r in range(2, 24):
+        s.set("A%d" % r, "=A%d&A%d" % (r - 1, r - 1))
+    for r in range(1, 1501):
+        s.set("B%d" % r, "=A23=A23")
+    s.set("C1", "=IF(TRUE,1,AND(B1:B1500))")
+    T("value", lambda: s.value("C1"), 1.0)
+
+
+CASES = {k: v for k, v in list(globals().items()) if k[:1] in "aodfgh" and k[1:3].isdigit()}
 
 
 def show(v):

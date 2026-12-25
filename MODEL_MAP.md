@@ -276,8 +276,12 @@ The kit's own test (`tools/model_bench/`, results in `tools/model_bench/results/
   causes Astra found 9 and 7, Opus 5.6 3 and 3, Fable itself 3 (one review). Only Astra found
   the most serious one, an edit that takes over 20 s. This supports Astra as reviewer of
   Claude's work; Opus is a weak stand-in there. One draft.
-- Claude Sonnet 5.6 and `gpt-6.2-sol` are in use under the newest-version rule, not yet tested
-  with the kit.
+- 2026-12-26, `gpt-6.2-sol` at `high` as reviewer of Fable's and Opus 5.6's drafts of the same
+  task (same results file): 7 and 6 of 11 known causes in Fable's, 3 and 3 of 6 in Opus's;
+  Astra 9 and 7, 5 and 5; Opus 3 and 3, 2 and 2. No false alarm, the most serious bug found both
+  times, 2 to 4 minutes a review. Between Astra and Opus, nearer to Astra. One draft each.
+- Claude Sonnet 5.6 is in use under the newest-version rule, not yet tested with the kit;
+  `gpt-6.2-sol` was tested as a reviewer only.
 
 Trial on real work (2026-11-18, the MQL5 project; run and reported by the PC1 session, not
 part of `tools/model_bench/`):

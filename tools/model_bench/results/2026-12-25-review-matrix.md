@@ -113,3 +113,22 @@ reviews and a second Astra review. From 2026-12-12: the first Astra review and F
   result) and `SUM` using compensated addition (Fable, which called it no clear violation).
 - Caveats as above: one draft; causes grouped by Opus 5.6; the denominator is what some review
   found, and Astra found most of it; Fable's own work has one review only.
+
+## Added 2026-12-26: `gpt-6.2-sol` as reviewer of Fable's and Opus's drafts
+
+Two reviews at `high` of each draft, same task and brief, neutral folder names.
+
+| Draft | sol | Astra | Opus 5.6 | Fable 5.2 |
+|---|---|---|---|---|
+| Fable's (11 causes) | 7 / 6 | 9 / 7 | 3 / 3 | 3 (one review) |
+| Opus's (6 causes) | 3 / 3 | 5 / 5 | 2 / 2 | not run |
+| Share found per review, both drafts | 56 % | 76 % | 29 % | |
+
+- sol raised one cause in Fable's draft that nobody had: `AVERAGE(1e308,1e308)` gives `#NUM!`
+  (known from the other drafts), so that draft now has 11 causes, not 10.
+- Both sol reviews found the most serious bug in Fable's draft, an edit that takes many seconds.
+- In Opus's draft sol missed the `AVERAGE` precision loss and the copying of long text both times.
+- Every input was run: cases `h01` to `h08`, `a02`, `g06` and `g10`; all reproduce, no false alarm.
+- Time per review 2 to 4 minutes. Cost about $0.15 to $0.28, at the price of `gpt-6.1-sol`; the
+  price of 6.2 was not looked up.
+- Caveats as above: one draft per author, causes grouped by Opus 5.6.
