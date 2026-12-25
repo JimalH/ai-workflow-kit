@@ -4,20 +4,6 @@ export type RateWindow = {
   resetsAt?: string
 }
 
-export type HandoffStatus = 'idle' | 'writing' | 'saved' | 'unapplied' | 'failed'
-
-export type Handoff = {
-  status: HandoffStatus
-  /** The note this session saved and has not used yet. */
-  path?: string
-  /** The cache deadline the note was written for: one note per deadline. */
-  forExpiresAt?: number
-  /** The note already replaced the old context (compaction), or was tried. */
-  isApplied?: boolean
-  /** Written by Auto-compact: the band shows it only while it is being written and applied. */
-  by?: 'auto-compact'
-}
-
 export type PromptSwitches = {
   /** An English prompt is proofread and the corrections shown. */
   fixEnglish: boolean
@@ -68,11 +54,7 @@ declare module 'claude-code' {
       /** The per-second tick that redraws the countdown. */
       now: number
       keepWarm: boolean
-      autoHandoff: boolean
       rateLimits: RateWindow[]
-      handoff: Handoff
-      /** The band asks once whether to turn Claude Code's idle compaction off. */
-      idleAsk: boolean
       promptSwitches: PromptSwitches
       /** What a prompt feature is doing right now, counted in seconds; '' when idle. */
       promptStatus: string
@@ -85,9 +67,9 @@ declare module 'claude-code' {
       pluginUpdate: PluginUpdate
       /** A plugin update is running now. */
       isUpdating: boolean
-      /** Auto-compact: the session may replace its context with a handover note when it judges the moment right (the `compact_context` tool). */
+      /** Auto-compact: the context is compacted just before the prompt cache expires, and when the session judges the moment right (the `compact_context` tool). */
       autoCompact: boolean
-      /** When a handover note last replaced this session's context, in ms since the epoch; null before any. */
+      /** When this session's context was last compacted, in ms since the epoch; null before any. */
       lastCompactAt: number | null
       /** Main-thread turns completed since that compaction. */
       turnsSinceCompact: number

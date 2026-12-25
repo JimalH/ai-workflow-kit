@@ -21,8 +21,6 @@ type World = {
   submits: { text: string; origin?: unknown }[]
   fills: string[]
   appends: string[]
-  // What the mod's own session.compact hook answered, through the desktop's /compact detour.
-  compacted: { role: string; text: string }[][]
   release?: () => void
   logs: string[]
   // The arguments of each /compact the mod ran.
@@ -35,9 +33,9 @@ type World = {
 async function session(
   $: Engine,
   on: On,
-  opts: { fork?: string; forkReason?: string; skill?: string; weekLeftMs?: number; noUsage?: boolean; weekOnly?: boolean; context?: Record<string, unknown>; cost?: { usd: number }; settings?: Record<string, unknown>; store?: Record<string, unknown>; files?: Record<string, string>; run?: (argv: string[]) => Partial<{ exitCode: number; stdout: string; stderr: string }> | undefined; reply?: string | ((prompt: string, system: string) => string); fail?: boolean; delayMs?: number; coldFork?: boolean; compactOk?: boolean; messages?: { role: string; text: string }[]; refusePluginPrompt?: boolean; refuseFill?: boolean; turnDuringFork?: boolean; desktopCompact?: boolean; env?: Record<string, string> } = {},
+  opts: { fork?: string; forkReason?: string; weekLeftMs?: number; noUsage?: boolean; weekOnly?: boolean; context?: Record<string, unknown>; cost?: { usd: number }; settings?: Record<string, unknown>; store?: Record<string, unknown>; files?: Record<string, string>; run?: (argv: string[]) => Partial<{ exitCode: number; stdout: string; stderr: string }> | undefined; reply?: string | ((prompt: string, system: string) => string); fail?: boolean; delayMs?: number; coldFork?: boolean; compactOk?: boolean; messages?: { role: string; text: string }[]; refusePluginPrompt?: boolean; refuseFill?: boolean; desktopCompact?: boolean; env?: Record<string, string> } = {},
 ) {
-  const world: World = { forks: [], writes: { ...opts.files }, runs: [], compacts: [], toasts: [], store: { ...opts.store }, completions: [], opens: [], closes: [], submits: [], fills: [], appends: [], compacted: [], logs: [], compactArgs: [], messages: [...(opts.messages ?? [])] }
+  const world: World = { forks: [], writes: { ...opts.files }, runs: [], compacts: [], toasts: [], store: { ...opts.store }, completions: [], opens: [], closes: [], submits: [], fills: [], appends: [], logs: [], compactArgs: [], messages: [...(opts.messages ?? [])] }
   const clock = mock.clock(on, { now: START })
   mock.env(on, { USERPROFILE: 'C:\\Users\\me', ...opts.env })
   on('session.start', async () => ({ cwd: 'E:\\AI workflow' }) as never)
@@ -66,10 +64,8 @@ async function session(
     world.closes.push((e as { id: string }).id)
     return { value: undefined } as never
   })
-  on('model.fork', async (h$, e) => {
+  on('model.fork', async (_$, e) => {
     world.forks.push((e as { prompt: string }).prompt)
-    // The person sends another prompt while the note is being written.
-    if (opts.turnDuringFork) await (h$.turn as unknown as { start: (e: unknown) => Promise<unknown> }).start({})
     if (opts.forkReason) return { value: { isAnswered: false, reason: opts.forkReason } } as never
     return { value: { isAnswered: true, text: opts.fork ?? 'ok', usage: { input_tokens: 10, output_tokens: 2, cache_read_input_tokens: opts.coldFork ? 0 : 50000, cache_creation_input_tokens: 0 } } } as never
   })
@@ -81,7 +77,6 @@ async function session(
   })
   on('fs.read', (_$, e) => {
     const path = (e as { path: string }).path.replace(/\\/g, '/')
-    if (opts.skill && path.endsWith('/skills/handoff/SKILL.md')) return { value: opts.skill } as never
     return (path in world.writes ? { value: world.writes[path] } : { value: '' }) as never
   })
   // The files written so far, as the directory's listing.
@@ -108,10 +103,11 @@ async function session(
   })
   on('session.compact', (_$, e) => {
     world.compacts.push(String((e as { instructions?: string }).instructions))
+    // `desktopCompact`: as in the desktop app, a plugin's own compaction is refused (an SDK
+    // session), and /compact compacts.
+    if (opts.desktopCompact && !world.release) return { skip: 'a plugin cannot compact in a headless SDK session' } as never
     // `compactOk`: the host compacts as asked (the kit has no transcript of its own to do it).
-    if (opts.compactOk) return { messages: [{ role: 'user', text: 'compacted', toolUses: [] }] } as never
-    // `desktopCompact`: as in the desktop app, a plugin's own compaction is refused (an SDK session).
-    if (opts.desktopCompact) return { skip: 'a plugin cannot compact in a headless SDK session' } as never
+    if (opts.compactOk || opts.desktopCompact) return { messages: [{ role: 'user', text: 'compacted', toolUses: [] }] } as never
     return { skip: 'test: no model compaction here' } as never
   })
   // The /compact command: the engine would compact under it. A hooks module may not compact
@@ -162,18 +158,15 @@ async function session(
   return { clock, world }
 }
 
-// The engine's side of the desktop's /compact detour: the compaction this mod's hook answers,
-// then the command ends. Returns the rows the hook answered with.
-async function compactNow($: Engine, world: World): Promise<{ role: string; text: string }[] | undefined> {
-  const compact = $.session.compact as unknown as (e: unknown) => Promise<{ messages?: { role: string; text: string }[] }>
+// The engine's side of the desktop's /compact detour: the compaction, through this mod's hook,
+// then the command ends.
+async function compactNow($: Engine, world: World): Promise<void> {
+  const compact = $.session.compact as unknown as (e: unknown) => Promise<unknown>
   // Only a /compact the mod is waiting on, with the arguments it really gave.
   if (!world.release) throw new Error('no /compact is waiting')
-  const args = world.compactArgs[world.compactArgs.length - 1]
-  const r = await compact({ trigger: 'manual', instructions: args, messages: [{ role: 'user', text: 'old', toolUses: [] }] })
-  if (r.messages) world.compacted.push(r.messages)
-  world.release?.()
+  await compact({ trigger: 'manual', instructions: world.compactArgs[world.compactArgs.length - 1], messages: [{ role: 'user', text: 'old', toolUses: [] }] })
+  world.release()
   world.release = undefined
-  return r.messages
 }
 
 const answer = ($: Engine) => ($.turn.complete as (e: unknown) => Promise<unknown>)({ reason: 'answer', answer: 'done' })
@@ -266,24 +259,23 @@ test('band: the week shows hours once less than a day is left', async ($, on) =>
 // Fix English starts on by default (0.14.1); these tests are about the band with it off.
 const OFF = { options: { fixEnglish: 'off' } }
 
-test('band: Details folded draws no switch; unfolded, each is an On/Off button, and Keep warm and Auto-handoff exclude each other', OFF, async ($, on) => {
+test('band: Details folded draws no switch; unfolded, each is an On/Off button; Keep warm and Auto-compact can both be on', OFF, async ($, on) => {
   const { world } = await session($, on)
   expect(await stateOf($, 'keep-warm')).toBeNull()
   expect(await texts($)).toContain('Details ▾')
 
   await press($, 'details')
   expect(await stateOf($, 'keep-warm')).toBe('off')
-  expect(await stateOf($, 'auto-handoff')).toBe('off')
+  expect(await stateOf($, 'auto-compact')).toBe('off')
   expect(await stateOf($, 'fix-english')).toBe('off')
   expect(await stateOf($, 'shape-prompt')).toBe('off')
   expect(world.store.details).toBe(true)
 
   await press($, 'keep-warm')
   expect(await stateOf($, 'keep-warm')).toBe('on')
-  expect(await stateOf($, 'auto-handoff')).toBe('off')
-  await press($, 'auto-handoff')
-  expect(await stateOf($, 'auto-handoff')).toBe('on')
-  expect(await stateOf($, 'keep-warm')).toBe('off')
+  await press($, 'auto-compact')
+  expect(await stateOf($, 'auto-compact')).toBe('on')
+  expect(await stateOf($, 'keep-warm')).toBe('on')
 
   // The prompt switches are kept in the store; In reply and In pane sit under Fix English.
   await press($, 'fix-english')
@@ -318,70 +310,6 @@ test('keep warm: refreshes the cache 59 minutes after the last answer', async ($
   expect(shown).toContain('cache warm')
   expect((await middleOf($))?.list).toContain('Keep warm')
   expect(await stateOf($, 'keep-warm')).toBe('on')
-  expect(await stateOf($, 'auto-handoff')).toBe('off')
-})
-
-test('auto-handoff: writes a note in the last minute; a compaction refused is said, and the note is kept', async ($, on) => {
-  const { clock, world } = await session($, on, { fork: '## Goal\nShip the band.' })
-  await answer($)
-  await press($, 'auto-handoff')
-
-  await clock.advance(59 * MIN + 2000)
-  const paths = Object.keys(world.writes)
-  expect(paths).toHaveLength(1)
-  expect(paths[0]).toMatch(/^C:\/Users\/me\/\.claude\/handoffs\/E--AI-workflow\/\d{8}-\d{6}-abcdef12\.md$/)
-  expect(world.forks[0]).toContain('handover note')
-
-  // The kit has no transcript for a compaction to read, so it refuses one: the band and a
-  // toast say the note was not applied (the compaction's answer is tested below).
-  expect((await middleOf($))?.working).toContain('note not applied')
-  expect(world.toasts.some(t => t.startsWith('Handover note saved, but not applied:'))).toBe(true)
-
-  // Not applied, the note is not used up by the next prompt: kept for a new conversation.
-  await clock.advance(2 * MIN)
-  await $.prompt.submit({ text: 'What next?' } as never)
-  expect(world.runs.some(argv => argv.includes('del'))).toBe(false)
-  expect(Object.keys(world.writes)).toHaveLength(1)
-})
-
-test('handoff-now: writes the note on demand, then applies it once the command has ended', async ($, on) => {
-  const { clock, world } = await session($, on, { fork: '## Goal\nShip the band.' })
-  await answer($)
-  const out = (await $.command.run({ command: 'handoff-now' } as never)) as { text: string }
-  expect(Object.keys(world.writes)).toHaveLength(1)
-  expect(out.text).toMatch(/^Handover note saved to .*; it replaces the old context once this command ends/)
-  // Not under the command: the compaction is asked for after it.
-  expect(world.toasts).toHaveLength(0)
-  await clock.advance(2000)
-  expect(world.toasts.some(t => t.startsWith('Handover note saved, but not applied:'))).toBe(true)
-})
-
-test('handoff-now: a resumed conversation with nothing to write from says so', async ($, on) => {
-  await session($, on, { forkReason: 'nothing-to-fork' })
-  const out = (await $.command.run({ command: 'handoff-now' } as never)) as { text: string }
-  expect(out.text).toContain('needs one message first')
-})
-
-test('the note prompt leaves out the skill\'s saving step, which the fork cannot do', async ($, on) => {
-  const { world } = await session($, on, { skill:
-    '---\nname: handoff\n---\n\nWrite a handover note.\n\nRules:\n- Facts only.\n\nWhen invoked by hand (not by the jimal-session mod), also save the note with the Write tool.\n' })
-  await answer($)
-  await $.command.run({ command: 'handoff-now' } as never)
-  expect(world.forks[0]).toContain('Facts only.')
-  expect(world.forks[0]).not.toContain('Write tool')
-})
-
-test('compaction: the marked one is answered with the note, any other goes on', async ($, on) => {
-  const { world } = await session($, on)
-  const compact = $.session.compact as unknown as (e: unknown) => Promise<{ messages?: { role: string; text: string }[]; skip?: string }>
-
-  const marked = await compact({ trigger: 'plugin', instructions: 'jimal-session: handover note\n## Goal\nShip it.', messages: [{ role: 'user', text: 'old', toolUses: [] }] })
-  expect(marked.messages?.map(m => m.role)).toEqual(['user', 'assistant'])
-  expect(marked.messages?.[0]?.text).toContain('## Goal\nShip it.')
-  expect(world.compacts).toHaveLength(0)
-
-  await compact({ trigger: 'manual', instructions: 'keep the API notes', messages: [{ role: 'user', text: 'old', toolUses: [] }] })
-  expect(world.compacts).toEqual(['keep the API notes'])
 })
 
 test('band: a narrow window drops the figures one by one, the buttons stay', OFF, async ($, on) => {
@@ -411,9 +339,9 @@ test('band: a narrow window drops the figures one by one, the buttons stay', OFF
 test('band: the middle module gets the switches that are on, and the working line while a feature works', async ($, on) => {
   await session($, on, { delayMs: 2500, store: { prompt: { fixEnglish: true, inReply: true, inPane: true, shapePrompt: false } } })
   expect((await middleOf($))?.list).toBe('● Fix English  ● In reply  ● In pane')
-  await press($, 'auto-handoff')
+  await press($, 'auto-compact')
   const idle = await middleOf($)
-  expect(idle?.list).toBe('● Auto-handoff  ● Fix English  ● In reply  ● In pane')
+  expect(idle?.list).toBe('● Auto-compact  ● Fix English  ● In reply  ● In pane')
   expect(idle?.working).toBe('')
   // The module measures its own columns (width 0): the slot grows into the row's spare room.
   expect(idle?.width).toBe(0)
@@ -445,84 +373,6 @@ test('usage: with no reading yet, the band shows a grey cold cache and no usage'
   expect(cache).toBeDefined()
   expect(String(cache?.props.source)).toContain('fill="#8a8f8c"')
   expect(texts.some(t => t.includes('%') || t === '—')).toBe(false)
-})
-
-test('compaction: a note in Chinese is framed and acknowledged in Chinese', async ($, on) => {
-  await session($, on)
-  const compact = $.session.compact as unknown as (e: unknown) => Promise<{ messages?: { role: string; text: string }[] }>
-  const marked = await compact({ trigger: 'plugin', instructions: 'jimal-session: handover note\n## Goal\n检查重复。', messages: [] })
-  expect(marked.messages?.[0]?.text).toContain('请从这份笔记继续，并用中文回复')
-  expect(marked.messages?.[1]?.text).toBe('好的，我会按这份交接笔记继续。')
-})
-
-test('compaction: a bare /compact with the short mark and no note waiting goes on to the engine', async ($, on) => {
-  const { world } = await session($, on)
-  const compact = $.session.compact as unknown as (e: unknown) => Promise<unknown>
-  await compact({ trigger: 'manual', instructions: 'jimal-session handoff', messages: [{ role: 'user', text: 'old', toolUses: [] }] })
-  expect(world.compacts).toEqual(['jimal-session handoff'])
-})
-
-test('idle compaction: asked once; Turn off writes the setting and keeps the answer', async ($, on) => {
-  const { world } = await session($, on, { files: { 'C:/Users/me/.claude/settings.json': '{\n  "tui": "fullscreen"\n}\n' } })
-  expect(await texts($)).toContain('Turn off')
-  await press($, 'idle-off')
-  expect(await texts($)).not.toContain('Turn off')
-  expect(JSON.parse(world.writes['C:/Users/me/.claude/settings.json']!)).toEqual({ tui: 'fullscreen', idleCompaction: false })
-  expect(world.store.idleCompaction).toBe('off')
-  expect(world.toasts.some(t => t.startsWith('"idleCompaction": false written'))).toBe(true)
-})
-
-test('idle compaction: Keep on only keeps the answer; an answer or a setting already off means no question', async ($, on) => {
-  const { world } = await session($, on)
-  await press($, 'idle-keep')
-  expect(await texts($)).not.toContain('Keep on')
-  expect(world.store.idleCompaction).toBe('keep')
-  expect(Object.keys(world.writes)).toHaveLength(0)
-})
-
-test('idle compaction: no question with the setting already off, or once answered', async ($, on) => {
-  await session($, on, { settings: { idleCompaction: false }, store: {} })
-  expect(await texts($)).not.toContain('Keep on')
-})
-
-test('idle compaction: no question once answered on this machine', async ($, on) => {
-  await session($, on, { store: { idleCompaction: 'keep' } })
-  expect(await texts($)).not.toContain('Keep on')
-})
-
-test('handoff all: one press leaves a request; this session answers it after its turn, once', async ($, on) => {
-  const { clock, world } = await session($, on, { fork: '## Goal\nShip the band.' })
-  await answer($)
-  await press($, 'handoff-all')
-  expect(world.writes['C:/Users/me/.claude/handoffs/handoff-all.request']).toBe(`${START}\n`)
-  expect(world.forks).toHaveLength(0)
-  await clock.advance(6000)
-  expect(world.forks).toHaveLength(1)
-  expect(Object.keys(world.writes).filter(p => p.endsWith('.md'))).toHaveLength(1)
-  // The same request is not answered twice.
-  await clock.advance(10_000)
-  expect(world.forks).toHaveLength(1)
-})
-
-test('handoff all: a request older than this session is left alone', async ($, on) => {
-  const { clock, world } = await session($, on, { fork: 'note', files: { 'C:/Users/me/.claude/handoffs/handoff-all.request': `${START - 1}\n` } })
-  await answer($)
-  await clock.advance(6000)
-  expect(world.forks).toHaveLength(0)
-})
-
-test('a new note deletes every older one this session wrote, including one a plugin reload forgot', async ($, on) => {
-  const dir = 'C:/Users/me/.claude/handoffs/E--AI-workflow'
-  const { world } = await session($, on, {
-    fork: '## Goal\nShip the band.',
-    files: { [`${dir}/20261027-090000-abcdef12.md`]: '## Goal\nold', [`${dir}/20261027-100000-ffffffff.md`]: '## Goal\nanother session' },
-  })
-  await answer($)
-  await $.command.run({ command: 'handoff-now' } as never)
-  const left = Object.keys(world.writes).filter(p => p.startsWith(dir))
-  expect(left).toHaveLength(2)
-  expect(left).toContain(`${dir}/20261027-100000-ffffffff.md`)
-  expect(left.some(p => p.endsWith('-abcdef12.md') && !p.includes('20261027-090000'))).toBe(true)
 })
 
 const submit = ($: Engine, text: string) => $.prompt.submit({ text } as never) as Promise<{ text?: string; context?: readonly string[]; drop?: string }>
@@ -764,9 +614,8 @@ test('shape prompt: a Chinese prompt is shaped too; a failed call sends it as ty
   expect(world.completions).toHaveLength(1)
 })
 
-test('prompt features: a command passes untouched, and a loaded handover note is not shaped', async ($, on) => {
-  const dir = 'C:/Users/me/.claude/handoffs/E--AI-workflow'
-  const { world } = await session($, on, { reply: 'Goal: x', store: { prompt: { ...PROMPT_ON, shapePrompt: true } }, files: { [`${dir}/20261027-100000-ffffffff.md`]: '## Goal\nShip it.' } })
+test('prompt features: a command passes untouched', async ($, on) => {
+  const { world } = await session($, on, { reply: 'Goal: x', store: { prompt: { ...PROMPT_ON, shapePrompt: true } } })
   await $.prompt.submit({ text: '/compact', command: { name: 'compact' } } as never)
   expect(world.completions).toHaveLength(0)
 })
@@ -888,7 +737,7 @@ test('details: no button carries a hotkey (the band must be focused first, so a 
     await ui2.unmount()
     return b?.props.hotkey
   }
-  for (const key of ['handoff-all', 'details', 'keep-warm', 'auto-handoff', 'auto-compact', 'fix-english', 'in-reply', 'in-pane', 'shape-prompt']) {
+  for (const key of ['compact-all', 'details', 'keep-warm', 'auto-compact', 'fix-english', 'in-reply', 'in-pane', 'shape-prompt']) {
     expect(await byKey(key)).toBeUndefined()
   }
 })
@@ -907,55 +756,33 @@ const typePrompt = async ($: Engine, text: string, extra: Record<string, unknown
   (await $.prompt.submit({ text, origin: { kind: 'composer' }, ...extra } as never)) as { text: string; context?: string[]; drop?: string }
 const sentAgain = (world: World) => world.submits.filter(s => (s.origin as { kind?: string } | undefined)?.kind === 'plugin')
 
-test('auto-handoff: off by default; the person\'s switch is kept across sessions, Keep warm\'s turning it off is not', async ($, on) => {
-  const { world } = await session($, on)
-  await press($, 'details')
-  expect(await stateOf($, 'auto-handoff')).toBe('off')
-  await press($, 'auto-handoff')
-  expect(world.store.autoHandoff).toBe(true)
-  // Keep warm turns Auto-handoff off for this session; the kept choice stays on.
-  await press($, 'keep-warm')
-  expect(await stateOf($, 'auto-handoff')).toBe('off')
-  expect(world.store.autoHandoff).toBe(true)
-})
-
-test('auto-handoff: a session starts with the switch as kept', async ($, on) => {
-  await session($, on, { store: { autoHandoff: true } })
-  await press($, 'details')
-  expect(await stateOf($, 'auto-handoff')).toBe('on')
-})
-
 // A cloud session: its container starts with an empty store, and the options set the start.
 const CLOUD = { CLAUDE_CODE_REMOTE: 'true' }
 
-test('cloud: Auto-compact and Auto-handoff start on where nothing is kept', async ($, on) => {
+test('cloud: Auto-compact starts on where nothing is kept', async ($, on) => {
   await session($, on, { env: CLOUD })
   await press($, 'details')
   expect(await stateOf($, 'auto-compact')).toBe('on')
-  expect(await stateOf($, 'auto-handoff')).toBe('on')
 })
 
 test('cloud: a choice kept on the machine wins over the start the options give', async ($, on) => {
-  await session($, on, { env: CLOUD, store: { autoHandoff: false, autoCompact: false } })
+  await session($, on, { env: CLOUD, store: { autoCompact: false } })
   await press($, 'details')
   expect(await stateOf($, 'auto-compact')).toBe('off')
-  expect(await stateOf($, 'auto-handoff')).toBe('off')
 })
 
-test("options: off keeps a cloud session's switch off", { options: { autoCompact: 'off', autoHandoff: 'off' } }, async ($, on) => {
+test("options: off keeps a cloud session's switch off", { options: { autoCompact: 'off' } }, async ($, on) => {
   await session($, on, { env: CLOUD })
   await press($, 'details')
   expect(await stateOf($, 'auto-compact')).toBe('off')
-  expect(await stateOf($, 'auto-handoff')).toBe('off')
 })
 
-test('options: on starts the switch on here too, until the person turns it off', { options: { autoHandoff: 'on' } }, async ($, on) => {
+test('options: on starts the switch on here too, until the person turns it off', { options: { autoCompact: 'on' } }, async ($, on) => {
   const { world } = await session($, on)
   await press($, 'details')
-  expect(await stateOf($, 'auto-handoff')).toBe('on')
-  expect(await stateOf($, 'auto-compact')).toBe('off')
-  await press($, 'auto-handoff')
-  expect(world.store.autoHandoff).toBe(false)
+  expect(await stateOf($, 'auto-compact')).toBe('on')
+  await press($, 'auto-compact')
+  expect(world.store.autoCompact).toBe(false)
 })
 
 test('cloud: the usage tool says no limits are reported there, not that the first answer brings them', async ($, on) => {
@@ -997,18 +824,20 @@ test('auto-compact: on, a typed prompt carries the context\'s fill and the tool\
   expect(midTurn.context ?? []).toEqual([])
 })
 
-test('auto-compact: compact_context, then the reply ends: a note replaces the context; the band counts it while it runs and shows nothing after', async ($, on) => {
-  const { clock, world } = await session($, on, { fork: '## Goal\nShip the band.', compactOk: true, context: BIG, delayMs: 0 })
+test('auto-compact: compact_context, then the reply ends: the context is compacted; the band counts it while it runs and shows nothing after', async ($, on) => {
+  const { clock, world } = await session($, on, { compactOk: true, context: BIG, delayMs: 0 })
   await press($, 'auto-compact')
   expect(world.store.autoCompact).toBe(true)
   expect((await middleOf($))?.list).toContain('● Auto-compact')
   expect(await compactTool($)).toContain('once it ends')
-  // Nothing under the turn: the note is written once the reply is over.
-  expect(world.forks).toHaveLength(0)
+  // Nothing under the turn: the compaction waits for the reply's end.
+  expect(world.compacts).toHaveLength(0)
   await answer($)
   await clock.advance(2000)
-  expect(world.forks).toHaveLength(1)
-  expect(world.compacts.some(c => c.startsWith('jimal-session: handover note'))).toBe(true)
+  // The engine writes the summary: no request of the mod's own, only what to keep.
+  expect(world.forks).toHaveLength(0)
+  expect(world.compacts).toHaveLength(1)
+  expect(world.compacts[0]).toContain('in the language the user has been writing in')
   // Done: the middle is back to the switches, and the Details row has the time.
   expect((await middleOf($))?.working).toBe('')
   // The time in the machine's own zone.
@@ -1017,17 +846,17 @@ test('auto-compact: compact_context, then the reply ends: a note replaces the co
 })
 
 test('auto-compact: the moment is the session\'s: a small context, or a compaction minutes ago, does not hold it back', async ($, on) => {
-  const { clock, world } = await session($, on, { fork: '## Goal\nShip the band.', compactOk: true, context: { tokens: 120000, window: 1000000, percent: 12 } })
+  const { clock, world } = await session($, on, { compactOk: true, context: { tokens: 120000, window: 1000000, percent: 12 } })
   await press($, 'auto-compact')
   await compactTool($)
   await answer($)
   await clock.advance(2000)
-  expect(world.forks).toHaveLength(1)
-  // Another reply, and the session asks again right away: a second note.
+  expect(world.compacts).toHaveLength(1)
+  // Another reply, and the session asks again right away: a second compaction.
   await compactTool($)
   await answer($)
   await clock.advance(2000)
-  expect(world.forks).toHaveLength(2)
+  expect(world.compacts).toHaveLength(2)
 })
 
 test('auto-compact: asked for in a turn that never completed, it does not carry over', async ($, on) => {
@@ -1038,11 +867,11 @@ test('auto-compact: asked for in a turn that never completed, it does not carry 
   await ($.turn as unknown as { start: (e: unknown) => Promise<unknown> }).start({ text: '', turnId: 't2' })
   await answer($)
   await clock.advance(2000)
-  expect(world.forks).toHaveLength(0)
+  expect(world.compacts).toHaveLength(0)
 })
 
 test('auto-compact, resend_prompt: the reply ends unanswered, the context is compacted, and the prompt is sent again as typed', async ($, on) => {
-  const { clock, world } = await session($, on, { fork: '## Goal\nCron parser.', compactOk: true, context: BIG, messages: WORK })
+  const { clock, world } = await session($, on, { compactOk: true, context: BIG, messages: WORK })
   await press($, 'auto-compact')
   await answer($)
   const text = 'why does right-clicking the Codex icon on my desktop freeze the computer?'
@@ -1050,7 +879,7 @@ test('auto-compact, resend_prompt: the reply ends unanswered, the context is com
   expect(await compactTool($, { resend_prompt: true })).toContain('Do not answer')
   await answer($)
   await clock.advance(2000)
-  expect(world.compacts.some(c => c.startsWith('jimal-session: handover note'))).toBe(true)
+  expect(world.compacts).toHaveLength(1)
   const again = sentAgain(world)
   expect(again.map(s => s.text)).toEqual([text])
   expect((again[0]?.origin as { asUser?: boolean }).asUser).toBe(true)
@@ -1069,39 +898,40 @@ test('auto-compact, resend_prompt: the desktop\'s leading reminder and the `++` 
   expect(sentAgain(world).map(s => s.text)).toEqual([text])
 })
 
-test('auto-compact, desktop, resend_prompt: the note alone in its row, the prompt sent again after it, the note file gone', async ($, on) => {
-  const { clock, world } = await session($, on, { fork: '## Goal\nCron parser.', desktopCompact: true, context: BIG, messages: WORK })
+test('auto-compact, desktop, resend_prompt: /compact with a short mark, its instructions put in by the hook, and the prompt sent again after', async ($, on) => {
+  const { clock, world } = await session($, on, { desktopCompact: true, context: BIG, messages: WORK })
   await press($, 'auto-compact')
   await answer($)
   await typePrompt($, 'recommend a few science fiction novels for a beginner')
   await compactTool($, { resend_prompt: true })
   await answer($)
   await clock.advance(2000)
-  // The /compact detour, answered by the mod.
+  // The chat shows the short mark alone.
+  expect(world.compactArgs).toEqual(['jimal-session auto-compact'])
+  // Not sent again before the compaction is over.
+  expect(sentAgain(world)).toHaveLength(0)
   await compactNow($, world)
   await clock.advance(1000)
   expect(world.logs).toEqual([])
-  expect(world.compacted).toHaveLength(1)
-  expect(world.compacted[0]?.[0]?.text).toContain('## Goal\nCron parser.')
-  expect(world.appends).toHaveLength(0)
+  expect(world.compacts[world.compacts.length - 1]).toContain('in the language the user has been writing in')
+  expect(world.toasts).toHaveLength(0)
   expect(sentAgain(world).map(s => s.text)).toEqual(['recommend a few science fiction novels for a beginner'])
-  expect(Object.keys(world.writes).filter(p => p.includes('/handoffs/'))).toHaveLength(0)
 })
 
 test('auto-compact, resend_prompt: a prompt with images cannot go again, so it is answered now and the context compacted after', async ($, on) => {
-  const { clock, world } = await session($, on, { fork: '## Goal\nCron parser.', compactOk: true, context: BIG, messages: WORK })
+  const { clock, world } = await session($, on, { compactOk: true, context: BIG, messages: WORK })
   await press($, 'auto-compact')
   await answer($)
   await typePrompt($, 'what is wrong in this screenshot of the settings page?', { attachments: [{ kind: 'image' }] })
   expect(await compactTool($, { resend_prompt: true })).toContain('answer it in this reply')
   await answer($)
   await clock.advance(2000)
-  expect(world.forks).toHaveLength(1)
+  expect(world.compacts).toHaveLength(1)
   expect(sentAgain(world)).toHaveLength(0)
 })
 
-test('auto-compact, resend_prompt: when the note cannot be written, the prompt still goes again (it is never lost)', async ($, on) => {
-  const { clock, world } = await session($, on, { forkReason: 'api-error', context: BIG, messages: WORK })
+test('auto-compact, resend_prompt: when the compaction fails, the prompt still goes again (it is never lost)', async ($, on) => {
+  const { clock, world } = await session($, on, { context: BIG, messages: WORK })
   await press($, 'auto-compact')
   await answer($)
   const text = 'recommend a few science fiction novels for a beginner'
@@ -1109,7 +939,7 @@ test('auto-compact, resend_prompt: when the note cannot be written, the prompt s
   await compactTool($, { resend_prompt: true })
   await answer($)
   await clock.advance(2000)
-  expect(world.compacts).toHaveLength(0)
+  expect(world.toasts).toContain('Auto-compact: test: no model compaction here')
   expect(sentAgain(world).map(s => s.text)).toEqual([text])
 })
 
@@ -1137,31 +967,6 @@ test('auto-compact, resend_prompt: a prompt that can be neither sent again nor p
   expect(world.toasts.some(t => t.includes('It was: why does right-clicking the Codex icon freeze the computer?'))).toBe(true)
 })
 
-test('auto-compact: a note is deleted once used, so a new conversation does not start from it', async ($, on) => {
-  const { clock, world } = await session($, on, { fork: '## Goal\nShip the band.', desktopCompact: true, context: BIG })
-  await press($, 'auto-compact')
-  await compactTool($)
-  await answer($)
-  await clock.advance(2000)
-  await compactNow($, world)
-  await clock.advance(1000)
-  expect(world.compacted).toHaveLength(1)
-  expect(Object.keys(world.writes).filter(p => p.includes('/handoffs/'))).toHaveLength(0)
-  // And the band shows nothing about it.
-  expect((await middleOf($))?.working).toBe('')
-})
-
-test('auto-compact: a note written while the person sent another prompt is dropped, not applied', async ($, on) => {
-  const { clock, world } = await session($, on, { fork: '## Goal\nShip the band.', compactOk: true, context: BIG, turnDuringFork: true })
-  await press($, 'auto-compact')
-  await compactTool($)
-  await answer($)
-  await clock.advance(2000)
-  expect(world.forks).toHaveLength(1)
-  expect(world.compacts).toHaveLength(0)
-  expect(Object.keys(world.writes).filter(p => p.includes('/handoffs/'))).toHaveLength(0)
-})
-
 test('auto-compact: a subagent cannot compact this way (the engine compacts its context)', async ($, on) => {
   const { clock, world } = await session($, on, { compactOk: true, context: BIG })
   await press($, 'auto-compact')
@@ -1169,7 +974,7 @@ test('auto-compact: a subagent cannot compact this way (the engine compacts its 
   expect(r).toContain('Only the main conversation')
   await answer($)
   await clock.advance(2000)
-  expect(world.forks).toHaveLength(0)
+  expect(world.compacts).toHaveLength(0)
 })
 
 test('the desktop\'s leading reminder: the prompt still counts as typed, and is checked on the words after it', async ($, on) => {
@@ -1182,25 +987,91 @@ test('the desktop\'s leading reminder: the prompt still counts as typed, and is 
   expect(world.completions.some(c => c.prompt.includes('Linked sessions'))).toBe(false)
 })
 
-test('auto-handoff: under 20% of the context window the last minute passes without a note', async ($, on) => {
-  const { clock, world } = await session($, on, { fork: '## Goal\nShip the band.', context: { tokens: 120000, window: 1000000, percent: 12 } })
+test('auto-compact: compacts in the last minute before the cache expires, once; the next deadline is a new one', async ($, on) => {
+  const { clock, world } = await session($, on, { compactOk: true, context: BIG })
+  await press($, 'auto-compact')
   await answer($)
-  await press($, 'auto-handoff')
-  await clock.advance(59 * MIN + 2000)
+  await clock.advance(58 * MIN)
+  expect(world.compacts).toHaveLength(0)
+  await clock.advance(MIN + 2000)
+  expect(world.compacts).toHaveLength(1)
   expect(world.forks).toHaveLength(0)
+  expect(Object.keys(world.writes)).toHaveLength(0)
+  await clock.advance(MIN)
+  expect(world.compacts).toHaveLength(1)
+  await answer($)
+  await clock.advance(59 * MIN + 2000)
+  expect(world.compacts).toHaveLength(2)
 })
 
-test('auto-handoff with Auto-compact: the deadline Auto-compact wrote its note for passes without a second one', async ($, on) => {
-  const { clock, world } = await session($, on, { fork: '## Goal\nShip the band.', compactOk: true, context: BIG })
+test('auto-compact: a compaction that fails in the last minute is said once and not tried again', async ($, on) => {
+  const { clock, world } = await session($, on, { context: BIG })
   await press($, 'auto-compact')
-  await press($, 'auto-handoff')
-  await compactTool($)
   await answer($)
-  await clock.advance(2000)
+  await clock.advance(60 * MIN)
+  expect(world.compacts).toHaveLength(1)
+  expect(world.toasts).toEqual(['Auto-compact: test: no model compaction here'])
+})
+
+test('auto-compact: off, or under 20% of the context window, the last minute passes without a compaction', async ($, on) => {
+  const { clock, world } = await session($, on, { compactOk: true, context: { tokens: 120000, window: 1000000, percent: 12 } })
+  await answer($)
+  await clock.advance(60 * MIN)
+  await press($, 'auto-compact')
+  await answer($)
+  await clock.advance(60 * MIN)
+  expect(world.compacts).toHaveLength(0)
+})
+
+test('auto-compact: nothing new since a compaction, the session\'s own or a /compact, the last minute passes', async ($, on) => {
+  const { clock, world } = await session($, on, { compactOk: true, context: BIG })
+  await press($, 'auto-compact')
+  await answer($)
+  await ($.session.compact as unknown as (e: unknown) => Promise<unknown>)({ trigger: 'manual', instructions: 'keep the API notes', messages: [{ role: 'user', text: 'old', toolUses: [] }] })
+  expect(world.compacts).toEqual(['keep the API notes'])
+  await clock.advance(60 * MIN)
+  expect(world.compacts).toHaveLength(1)
+})
+
+test('auto-compact with Keep warm: the ping takes the last minute, no compaction', async ($, on) => {
+  const { clock, world } = await session($, on, { compactOk: true, context: BIG })
+  await press($, 'auto-compact')
+  await press($, 'keep-warm')
+  await answer($)
+  await clock.advance(59 * MIN + 2000)
   expect(world.forks).toHaveLength(1)
-  // The cache's last minute after that answer: the context is the note, nothing new since.
-  await clock.advance(59 * MIN)
-  expect(world.forks).toHaveLength(1)
+  expect(world.compacts).toHaveLength(0)
+})
+
+test('auto-compact: a machine that had Auto-handoff on starts with it on; a kept Auto-compact choice wins', async ($, on) => {
+  await session($, on, { store: { autoHandoff: true } })
+  await press($, 'details')
+  expect(await stateOf($, 'auto-compact')).toBe('on')
+})
+
+test('auto-compact: Auto-compact kept off stays off, whatever Auto-handoff was', async ($, on) => {
+  await session($, on, { store: { autoHandoff: true, autoCompact: false } })
+  await press($, 'details')
+  expect(await stateOf($, 'auto-compact')).toBe('off')
+})
+
+test('compact all: one press leaves a request; this session compacts after its turn, once, with the switch off too', async ($, on) => {
+  const { clock, world } = await session($, on, { compactOk: true })
+  await answer($)
+  await press($, 'compact-all')
+  expect(world.writes['C:/Users/me/.claude/jimal-session/compact-all.request']).toBe(`${START}\n`)
+  expect(world.compacts).toHaveLength(0)
+  await clock.advance(6000)
+  expect(world.compacts).toHaveLength(1)
+  await clock.advance(10_000)
+  expect(world.compacts).toHaveLength(1)
+})
+
+test('compact all: a request older than this session is left alone', async ($, on) => {
+  const { clock, world } = await session($, on, { compactOk: true, files: { 'C:/Users/me/.claude/jimal-session/compact-all.request': `${START - 1}\n` } })
+  await answer($)
+  await clock.advance(6000)
+  expect(world.compacts).toHaveLength(0)
 })
 
 test('usage tool: the windows, the cache, the context and the switches as text', async ($, on) => {
@@ -1212,7 +1083,7 @@ test('usage tool: the windows, the cache, the context and the switches as text',
   expect(text).toContain('5-hour window: 38% used, 62% left, resets in 3h 0m')
   expect(text).toContain('weekly window: 20% used, 80% left, resets in 4d 0h')
   expect(text).toContain('Prompt cache: cold (no answer yet)')
-  expect(text).toContain('Switches: Keep warm off, Auto-handoff off')
+  expect(text).toContain('Switches: Keep warm off, Auto-compact off')
 
   // After an answer the cache is warm with its hour; an hour on, expired.
   await answer($)

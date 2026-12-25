@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, RenderChildren, SessionMessage } from 'claude-code'
+import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 
-import type { Check, Handoff, Note, PluginUpdate, PromptSwitches, RateWindow, Segment } from '../types'
+import type { Check, Note, PluginUpdate, PromptSwitches, RateWindow, Segment } from '../types'
 import { isCloudSession, whereOption } from './where'
 import type { Where as StartOption } from './where'
 
@@ -9,11 +9,7 @@ const expiresAt = atom({ plugin: 'jimal-session', key: 'expiresAt' } as const, n
 const isBusy = atom({ plugin: 'jimal-session', key: 'isBusy' } as const, false)
 const now = atom({ plugin: 'jimal-session', key: 'now' } as const, 0)
 const keepWarm = atom({ plugin: 'jimal-session', key: 'keepWarm' } as const, false)
-const autoHandoff = atom({ plugin: 'jimal-session', key: 'autoHandoff' } as const, false)
 const rateLimits = atom({ plugin: 'jimal-session', key: 'rateLimits' } as const, [] as RateWindow[])
-const handoff = atom({ plugin: 'jimal-session', key: 'handoff' } as const, { status: 'idle' } as Handoff)
-// The band asks once whether to turn Claude Code's idle compaction off (see decideIdle).
-const idleAsk = atom({ plugin: 'jimal-session', key: 'idleAsk' } as const, false)
 // The prompt switches (Fix English, its two sub-options, Shape prompt), kept in the store.
 const promptSwitches = atom({ plugin: 'jimal-session', key: 'promptSwitches' } as const, { fixEnglish: false, inReply: true, inPane: true, shapePrompt: false } as PromptSwitches)
 // What a prompt feature is doing right now, counted in seconds; '' when idle.
@@ -27,30 +23,26 @@ const pluginUpdate = atom({ plugin: 'jimal-session', key: 'pluginUpdate' } as co
 const isUpdating = atom({ plugin: 'jimal-session', key: 'isUpdating' } as const, false)
 // The Details boxes are unfolded under the band's row.
 const isDetailsOpen = atom({ plugin: 'jimal-session', key: 'isDetailsOpen' } as const, false)
-// Auto-compact: the switch (kept in the store), when a note last replaced the context, and the
-// turns since, so two features never compact the same context twice.
+// Auto-compact: the switch (kept in the store), when the context was last compacted, and the
+// turns since, so nothing compacts the same context twice.
 const autoCompact = atom({ plugin: 'jimal-session', key: 'autoCompact' } as const, false)
 const lastCompactAt = atom({ plugin: 'jimal-session', key: 'lastCompactAt' } as const, null as number | null)
 const turnsSinceCompact = atom({ plugin: 'jimal-session', key: 'turnsSinceCompact' } as const, 0)
 
 // Claude Code writes the main thread's prompt cache with a 1-hour lifetime on a subscription.
 const CACHE_TTL_MS = 60 * 60 * 1000
-// Keep warm refreshes, and auto-handoff writes its note, this long before the cache lapses:
+// Keep warm refreshes, and Auto-compact compacts, this long before the cache lapses:
 // a refresh 59 minutes after the last request.
 const LAST_MINUTE_MS = 60 * 1000
 // The countdown shows only in the cache's last half hour.
 const SHOW_MS = 30 * 60 * 1000
 const WARN_MS = 20 * 60 * 1000
 const ALERT_MS = 10 * 60 * 1000
-// Handover notes are deleted once used, or after this long.
-const NOTE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
-// The instructions a compaction carries when this mod asks for it, so its own hook answers it.
-const COMPACT_MARK = 'jimal-session: handover note'
-// /handoff-now applies its note this long after the command ends.
+// Auto-compact runs this long after the reply that asked for it.
 const APPLY_DELAY_MS = 1000
-// `Handoff all` leaves a request file (its text: the time); every session on this machine,
+// `Compact all` leaves a request file (its text: the time); every session on this machine,
 // this one too, answers one newer than its start within this long, once its turn is over.
-const REQUEST_FILE = 'handoff-all.request'
+const REQUEST_FILE = '.claude/jimal-session/compact-all.request'
 const REQUEST_MAX_AGE_MS = 10 * 60 * 1000
 const REQUEST_POLL_MS = 5000
 const KEEP_WARM_PROMPT = 'Keep-alive ping to refresh the prompt cache. Reply with "ok" only.'
@@ -75,7 +67,7 @@ const AMBER = '#e2a94e'
 const RED = '#e0846b'
 const GREY = '#8a8f8c'
 // A plain button's slot, in cells: its label and a little air.
-const HANDOFF_ALL_W = 'Handoff all'.length + 2
+const COMPACT_ALL_W = 'Compact all'.length + 2
 const DETAILS_W = 'Details ▾'.length + 2
 // The middle of the row (what runs now, or the switches on), in cells.
 const MIDDLE_W = 36
@@ -130,111 +122,19 @@ const usageColor = (w: RateWindow | undefined): string | undefined =>
   !w ? undefined : w.percentUsed >= 90 ? RED : w.percentUsed >= 75 ? AMBER : undefined
 
 // ---------------------------------------------------------------------------
-// Handover notes: ~/.claude/handoffs/<project-key>/<YYYYMMDD-HHMMSS>-<session>.md
+// Files of this mod in the home folder
 
 const homeDir = async ($: EngineInterface): Promise<string> =>
   ((await $.env.get('USERPROFILE')) || (await $.env.get('HOME')) || '').replace(/[\\/]+$/, '')
 
-const isWindows = (home: string) => /^[A-Za-z]:[\\/]/.test(home)
+const requestPath = async ($: EngineInterface): Promise<string> => `${await homeDir($)}/${REQUEST_FILE}`
 
-// The project's root path with every character that is not a letter or digit
-// replaced by '-', as ~/.claude/projects names its folders: E:\AI workflow → E--AI-workflow.
-const projectKey = async ($: EngineInterface): Promise<string> => {
-  const root = await $.session.root().catch(() => $.session.cwd())
-  return root.replace(/[^A-Za-z0-9]/g, '-')
-}
-
-const notesDir = async ($: EngineInterface): Promise<string> =>
-  `${await homeDir($)}/.claude/handoffs/${await projectKey($)}`
-
-const stamp = (at: number): string => {
-  const d = new Date(at)
-  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`
-}
-
-// The plugin API reads and writes files but cannot delete one: the host's own command does.
-const deleteFile = async ($: EngineInterface, path: string): Promise<void> => {
-  const home = await homeDir($)
-  const argv = isWindows(home) ? ['cmd', '/c', 'del', '/f', '/q', path.replace(/\//g, '\\')] : ['rm', '-f', path]
-  await $.process.run(argv, { timeoutMs: 10_000 }).catch(() => undefined)
-}
-
-const requestPath = async ($: EngineInterface): Promise<string> => `${await homeDir($)}/.claude/handoffs/${REQUEST_FILE}`
-
-// Claude Code's own idle compaction fires at 90% of the cache's life (about 54 minutes after
-// the last turn), before this mod's last minute, and on return its summary replaces whatever
-// is there, the handover note included. Its documented switch is this key in settings.json.
-const settingsPath = async ($: EngineInterface): Promise<string> => `${await homeDir($)}/.claude/settings.json`
-
-const turnOffIdleCompaction = async ($: EngineInterface): Promise<string | null> => {
-  const path = await settingsPath($)
-  const text = await $.fs.read(path).catch(() => '')
-  let json: unknown
-  try {
-    json = text.trim() ? JSON.parse(text) : {}
-  } catch {
-    return `${path} is not valid JSON`
-  }
-  if (typeof json !== 'object' || json === null || Array.isArray(json)) return `${path} is not a JSON object`
-  await $.fs.write(path, JSON.stringify({ ...(json as Record<string, unknown>), idleCompaction: false }, null, 2) + '\n')
-  return null
-}
-
-type NoteFile = { path: string; mtimeMs: number }
-
-const listNotes = async ($: EngineInterface): Promise<NoteFile[]> => {
-  const dir = await notesDir($)
-  const entries = await $.fs.list(dir).catch(() => [])
-  return entries
-    .filter(f => f.kind === 'file' && f.name.endsWith('.md'))
-    .map(f => ({ path: `${dir}/${f.name}`, mtimeMs: f.mtimeMs }))
-    .sort((a, b) => b.mtimeMs - a.mtimeMs)
-}
-
-const pruneNotes = async ($: EngineInterface): Promise<void> => {
-  const at = await $.clock.now()
-  for (const n of await listNotes($)) {
-    if (at - n.mtimeMs > NOTE_MAX_AGE_MS) await deleteFile($, n.path)
-  }
-}
-
-const readNote = async ($: EngineInterface, path: string): Promise<string | null> => {
-  const text = await $.fs.read(path).catch(() => null)
-  return text && text.trim() ? text.trim() : null
-}
-
-// The handoff skill's body (without its frontmatter) is the note's prompt.
-const handoffPrompt = async ($: EngineInterface): Promise<string> => {
-  const skill = await $.fs.read(`${$.plugin.root}/skills/handoff/SKILL.md`).catch(() => '')
-  const body = skill
-    .replace(/^---[\s\S]*?---\s*/, '')
-    // The skill's own saving step is for a run by hand: the fork has no tools, and this mod saves the note.
-    .replace(/\n+When invoked by hand[\s\S]*$/, '')
-    .trim()
-  return body || 'Write a concise handover note (goal, current state, decisions, next steps, open questions) so a fresh conversation can continue this work. Output only the note.'
-}
-
-// The note is written in the user's language; what this mod says around it follows the note,
-// so a handed-over conversation does not drift back to English.
+// A toast about the person's own words follows their language.
 const isChinese = (text: string) => /[一-鿿]/.test(text)
-const say = (note: string, en: string, zh: string) => (isChinese(note) ? zh : en)
-
-const noteMessage = (note: string) =>
-  say(
-    note,
-    '[Handover note from an earlier conversation, written by the jimal-session mod. The earlier messages are no longer in context; continue from this note, and reply in the language it is written in.]',
-    '[这是之前对话的交接笔记，由 jimal-session 写入。之前的消息已不在上下文中，请从这份笔记继续，并用中文回复。]',
-  ) + `\n\n${note}`
-
-const noteAck = (note: string) => say(note, 'Understood. I will continue from this handover note.', '好的，我会按这份交接笔记继续。')
-
-const appliedToast = (note: string, applied: { isApplied: true } | { isApplied: false; reason: string }) =>
-  applied.isApplied
-    ? say(note, 'Old context replaced by the handover note.', '旧的上下文已换成交接笔记。')
-    : say(note, `Handover note saved, but not applied: ${applied.reason}`, `交接笔记已保存，但没有生效：${applied.reason}`)
+const say = (words: string, en: string, zh: string) => (isChinese(words) ? zh : en)
 
 // ---------------------------------------------------------------------------
-// The last minute: keep warm refreshes the cache, else auto-handoff writes a note.
+// The last minute: keep warm refreshes the cache, else Auto-compact compacts.
 
 let isWarming = false
 
@@ -259,57 +159,15 @@ const warm = async ($: EngineInterface): Promise<void> => {
   }
 }
 
-// Writes a handover note with a forked request and saves it; the reason when it fails.
-// `by` marks a note Auto-compact writes, which the band shows only while it is under way.
-const writeNote = async ($: EngineInterface, deadline: number, by?: 'auto-compact'): Promise<{ path: string; text: string } | { reason: string }> => {
-  await update($, handoff, (prev): Handoff => ({ ...prev, status: 'writing', forExpiresAt: deadline, by }))
-  const r = await $.model.fork({ prompt: await handoffPrompt($) })
-  if (!r.isAnswered || !r.text.trim()) {
-    await update($, handoff, (prev): Handoff => ({ ...prev, status: 'failed' }))
-    return {
-      reason: r.isAnswered
-        ? 'the note came back empty'
-        : r.reason === 'nothing-to-fork'
-          ? 'nothing to write it from yet (a resumed conversation needs one message first)'
-          : `the note could not be written (${r.reason})`,
-    }
-  }
-  const sid = (await $.session.id()).slice(0, 8)
-  const path = `${await notesDir($)}/${stamp(await $.clock.now())}-${sid}.md`
-  await $.fs.write(path, r.text.trim() + '\n')
-  // A note this session wrote before is superseded: every file carrying this session's id,
-  // not only the one remembered here, since a plugin reload forgets it.
-  for (const n of await listNotes($)) {
-    if (n.path !== path && n.path.endsWith(`-${sid}.md`)) await deleteFile($, n.path)
-  }
-  await update($, handoff, (): Handoff => ({ status: 'saved', path, forExpiresAt: deadline, by }))
-  return { path, text: r.text.trim() }
-}
-
-// One note at a time: Auto-compact, the auto-handoff, `Handoff all` and /handoff-now wait
-// for one being written and applied, and then usually find nothing new to compact.
-let isNoteBusy = false
-// Main-thread turns started so far: a note written while one more started is older than the
-// conversation, and applying it would erase that exchange.
-let turnSeq = 0
-
-// The note no longer covers the conversation (a turn started or runs): it is dropped unused.
-const dropStaleNote = async ($: EngineInterface, path: string, from: number): Promise<boolean> => {
-  if (turnSeq === from && !(await read($, isBusy))) return false
-  await deleteFile($, path)
-  await update($, handoff, () => ({ status: 'idle' }))
-  $.ui.log('jimal-session: a handover note was dropped: the conversation moved on while it was written', { to: 'debug' })
-  return true
-}
-
-// A note replaced the context: the rules below count from here.
+// The context was compacted: the rules below count from here.
 const markCompacted = async ($: EngineInterface): Promise<void> => {
   const at = await $.clock.now()
   await update($, lastCompactAt, () => at)
   await update($, turnsSinceCompact, () => 0)
 }
 
-// Below this much of the context window, a compaction saves too little to lose the detail.
+// Below this much of the context window, the last minute passes without a compaction: it would
+// save too little to lose the detail, and nobody is there to judge.
 const COMPACT_MIN_PERCENT = 20
 
 const contextPercent = async ($: EngineInterface): Promise<number | null> => {
@@ -319,104 +177,97 @@ const contextPercent = async ($: EngineInterface): Promise<number | null> => {
   return typeof c.tokens === 'number' && c.window ? Math.round((c.tokens / c.window) * 100) : null
 }
 
-// Why an automatic note would be wasted now, or null: a compaction with nothing new since
-// would write a note of a note, and a small context is cheap to keep.
+// Why a compaction in the last minute would be wasted, or null.
 const compactWaste = async ($: EngineInterface): Promise<string | null> => {
-  if ((await read($, lastCompactAt)) !== null && (await read($, turnsSinceCompact)) === 0) return 'nothing new since the last compaction'
+  if (await isJustCompacted($)) return 'nothing new since the last compaction'
   const pct = await contextPercent($)
   return pct !== null && pct < COMPACT_MIN_PERCENT ? `context ${pct}%` : null
 }
 
-// The note replaces the old context, as a compaction this mod answers itself: no model
-// request, the old messages stay on screen. A refusal is said, never swallowed: the note
-// then stays unapplied (kept for a new conversation) and the band says so.
-// A headless or SDK session (the desktop app is one) refuses $.session.compact: there a
-// compaction runs as the /compact command, which this mod's session.compact hook answers.
+// What the engine's summary is asked to do beside its own prompt.
+const COMPACT_INSTRUCTIONS = [
+  'Write the summary in the language the user has been writing in, and say in it that replies stay in that language.',
+  'List every piece of work still running (background commands and tasks, subagents, sessions started from here, messages awaiting a reply): its id or name, what it is doing, where its output will be, and what to do when it reports.',
+  'Keep decisions the user made with their reasons, and every question still waiting for the user.',
+  'Never include secrets (keys, tokens, passwords).',
+].join('\n')
+// In a headless or SDK session (the desktop app is one) the engine refuses $.session.compact;
+// there the /compact command does it. That command shows its arguments in the chat, so it
+// carries this short mark, and the session.compact hook puts the instructions in its place.
+const COMPACT_ARG = 'jimal-session auto-compact'
 const isSdkRefusal = (reason: string) => /headless|SDK/.test(reason)
+const COMPACT_LABEL = '◷ Auto-compact · compacting…'
 
-// The /compact command shows its arguments in the chat, so it carries this short mark alone
-// and the note waits here for the session.compact hook: the handoff stays quiet.
-const COMPACT_ARG = 'jimal-session handoff'
-let pendingNote: string | null = null
+// One compaction at a time: Auto-compact and `Compact all`.
+let isCompacting = false
+// The /compact carrying the mark compacted (set by the session.compact hook).
+let isMarkAnswered = false
 
-const applyNote = async ($: EngineInterface, text: string): Promise<{ isApplied: true } | { isApplied: false; reason: string }> => {
-  const instructions = `${COMPACT_MARK}\n${text}`
+const requestCompaction = async ($: EngineInterface): Promise<{ isDone: true } | { isDone: false; reason: string }> => {
   let reason = ''
   try {
-    const compacted = await $.session.compact({ instructions })
-    if ('messages' in compacted && compacted.messages) {
-      await update($, handoff, prev => ({ ...prev, isApplied: true }))
-      return { isApplied: true }
-    }
-    reason = 'skip' in compacted && compacted.skip ? compacted.skip : 'the compaction returned nothing'
+    const r = await $.session.compact({ instructions: COMPACT_INSTRUCTIONS })
+    if (r.messages) return { isDone: true }
+    reason = r.skip || 'the compaction returned nothing'
   } catch (err) {
     reason = String((err as Error)?.message ?? err)
   }
-  if (isSdkRefusal(reason)) {
-    pendingNote = text
-    try {
-      const ran = await $.command.run({ command: 'compact', args: COMPACT_ARG })
-      // The hook below marks the note applied when it answers this compaction.
-      if ((await read($, handoff)).isApplied) return { isApplied: true }
-      reason = `${reason}; /compact ran but did not reach this mod's answer${ran.text ? `: ${ran.text}` : ''}`
-    } catch (err) {
-      reason = `${reason}; /compact failed: ${String((err as Error)?.message ?? err)}`
-    } finally {
-      pendingNote = null
-    }
-  }
-  await update($, handoff, (prev): Handoff => ({ ...prev, status: 'unapplied' }))
-  $.ui.log(`jimal-session: the handover note was not applied: ${reason}`, { to: 'debug' })
-  return { isApplied: false, reason }
-}
-
-// In the cache's last minute: write the note, then let it replace the old context at once.
-// The file stays until the next prompt, so a new conversation can still start from it.
-const writeHandoff = async ($: EngineInterface, deadline: number): Promise<void> => {
-  if (isNoteBusy) return
-  isNoteBusy = true
+  if (!isSdkRefusal(reason)) return { isDone: false, reason }
+  isMarkAnswered = false
   try {
-    const from = turnSeq
-    const note = await writeNote($, deadline)
-    if ('reason' in note) {
-      $.ui.toast(`Auto-handoff: ${note.reason}.`)
-      return
-    }
-    if (await dropStaleNote($, note.path, from)) return
-    const applied = await applyNote($, note.text)
-    if (applied.isApplied) await markCompacted($)
-    $.ui.toast(appliedToast(note.text, applied))
-  } finally {
-    isNoteBusy = false
+    const ran = await $.command.run({ command: 'compact', args: COMPACT_ARG })
+    return isMarkAnswered ? { isDone: true } : { isDone: false, reason: ran.text || '/compact did not compact' }
+  } catch (err) {
+    return { isDone: false, reason: `/compact failed: ${String((err as Error)?.message ?? err)}` }
   }
 }
 
-// `Handoff all`: one press, and every open session writes its own note.
+// The engine compacts the conversation; the band counts it while it runs and shows nothing
+// after. A failure is a toast, and the session keeps its own context.
+const runCompact = async ($: EngineInterface): Promise<boolean> => {
+  // The person sent another prompt in the meantime: not under its turn.
+  if (isCompacting || (await read($, isBusy))) return false
+  isCompacting = true
+  try {
+    const r = await counted($, COMPACT_LABEL, () => requestCompaction($))
+    if (r.isDone) await markCompacted($)
+    else $.ui.toast(`Auto-compact: ${r.reason}`)
+    return r.isDone
+  } finally {
+    isCompacting = false
+  }
+}
+
+// `Compact all`: one press, and every open session compacts its own context.
 let startedAt = 0
 let handledRequestAt = 0
 let requestCheckedAt = 0
 
-const requestHandoffAll = async ($: EngineInterface): Promise<void> => {
+const requestCompactAll = async ($: EngineInterface): Promise<void> => {
   const at = await $.clock.now()
   await $.fs.write(await requestPath($), `${at}\n`)
-  $.ui.toast('Handoff requested: every open session writes its note once its turn is over.')
+  $.ui.toast('Compact all: every open session compacts once its turn is over.')
 }
 
-// A request newer than this session's start, not yet answered and not stale: write the note
-// and let it replace the context, as the auto-handoff does. A note applied and not yet used
-// by a prompt is still current, so such a session does not write another.
+const isJustCompacted = async ($: EngineInterface): Promise<boolean> =>
+  (await read($, lastCompactAt)) !== null && (await read($, turnsSinceCompact)) === 0
+
+// A request newer than this session's start, not yet answered and not stale. A session with
+// nothing new since its last compaction does not compact again.
 const answerRequest = async ($: EngineInterface, at: number): Promise<void> => {
   if (at - requestCheckedAt < REQUEST_POLL_MS) return
   requestCheckedAt = at
-  // A note under way: the request waits for the next poll instead of being dropped.
-  if (isNoteBusy) return
+  // A compaction under way: the request waits for the next poll instead of being dropped.
+  if (isCompacting) return
   const askedAt = Number((await $.fs.read(await requestPath($)).catch(() => '')).trim())
   if (!Number.isFinite(askedAt) || askedAt <= handledRequestAt || askedAt < startedAt || at - askedAt > REQUEST_MAX_AGE_MS) return
   handledRequestAt = askedAt
-  const ho = await read($, handoff)
-  if (ho.status === 'writing' || (ho.path && ho.isApplied)) return
-  await writeHandoff($, (await read($, expiresAt)) ?? at)
+  if (await isJustCompacted($)) return
+  await runCompact($)
 }
+
+// The cache deadline Auto-compact has dealt with: one try per deadline.
+let handledDeadline: number | null = null
 
 const tick = async ($: EngineInterface): Promise<void> => {
   const at = await $.clock.now()
@@ -437,16 +288,12 @@ const tick = async ($: EngineInterface): Promise<void> => {
     await warm($)
     return
   }
-  const ho = await read($, handoff)
-  if (!(await read($, autoHandoff)) || ho.forExpiresAt === deadline || isNoteBusy) return
-  // Nothing new since a compaction, or a small context: this deadline passes without a note.
+  if (!(await read($, autoCompact)) || handledDeadline === deadline || isCompacting) return
+  handledDeadline = deadline
+  // Nothing new since a compaction, or a small context: this deadline passes.
   const waste = await compactWaste($)
-  if (waste) {
-    await update($, handoff, prev => ({ ...prev, forExpiresAt: deadline }))
-    $.ui.log(`jimal-session: auto-handoff skipped: ${waste}`, { to: 'debug' })
-    return
-  }
-  await writeHandoff($, deadline)
+  if (waste) $.ui.log(`jimal-session: auto-compact skipped in the last minute: ${waste}`, { to: 'debug' })
+  else await runCompact($)
 }
 
 // ---------------------------------------------------------------------------
@@ -1005,32 +852,30 @@ const promptExtras = async ($: EngineInterface, text: string, where: Where): Pro
 }
 
 // ---------------------------------------------------------------------------
-// Auto-compact: the session itself decides when its context is replaced by a handover note.
-// The mod gives it the means, the `compact_context` tool, and the one fact it cannot see,
-// how full its context is (a line beside each typed prompt while the switch is on); it never
-// judges the moment itself. Two ways:
-//  - After the reply: a stretch of work is done; once the reply ends, the note is written and
-//    applied.
+// Auto-compact: the engine compacts the conversation (its own summary, as /compact makes), at
+// one of two moments. In the cache's last minute, while it can still be read from the cache
+// (tick). Or when the session itself judges the moment right: the mod gives it the means, the
+// `compact_context` tool, and the one fact it cannot see, how full its context is (a line
+// beside each typed prompt), and does not judge that moment. The session has two ways:
+//  - After the reply: a stretch of work is done; once the reply ends, the context is compacted.
 //  - Before the answer (`resend_prompt`): the person's latest prompt starts unrelated work. The
-//    model ends its reply without answering it, the note is applied, and the prompt is sent
-//    again as the person's own words, so the answer starts from the note. The host refuses a
-//    compaction under a turn, so the prompt has to go round.
+//    model ends its reply without answering it, the context is compacted, and the prompt is
+//    sent again as the person's own words. The host refuses a compaction under a turn, so the
+//    prompt has to go round.
 // The mod refuses only what would go wrong: the switch off, a subagent (the engine compacts
-// a subagent's context; a plugin cannot), a note already being written, or nothing new since
-// the last compaction (a note of a note). Work still running is no bar: the note carries it
-// (the handoff skill's "Still running" section).
+// a subagent's context; a plugin cannot), a compaction under way, or nothing new since the
+// last one. Work still running is no bar: the summary is told to list it.
 
 const COMPACT_TOOL = 'compact_context'
 const AUTO_COMPACT_STORE_KEY = 'autoCompact'
-// Auto-handoff's switch as the person last set it, kept across sessions. Keep warm turning it
-// off (the two exclude each other) holds for this session only and is not stored.
-const AUTO_HANDOFF_STORE_KEY = 'autoHandoff'
-const COMPACT_LABEL = '◷ Auto-compact · writing note…'
+// Auto-handoff's switch, folded into Auto-compact in 0.15.0: a machine that had it on and never
+// set Auto-compact starts with Auto-compact on.
+const OLD_HANDOFF_STORE_KEY = 'autoHandoff'
 // The person's prompt that opened this turn, as it can be sent again: typed, as a new turn
 // (not over a running one), with no images (a plugin's prompt cannot carry them); else null.
 let turnPrompt: string | null = null
 // The model asked in this turn for a compaction once the reply ends; `resend`, the prompt to
-// send again after it, if it chose to answer that prompt from the note.
+// send again after it, if it chose to answer that prompt after compacting.
 let compactDue: { resend: string | null } | null = null
 
 // Beside each typed prompt while Auto-compact is on: the session cannot see its own fill.
@@ -1043,45 +888,13 @@ const compactHint = async ($: EngineInterface): Promise<string> => {
 // Why Auto-compact holds back now, or null.
 const autoCompactBar = async ($: EngineInterface): Promise<string | null> => {
   if (!(await read($, autoCompact))) return 'off'
-  if (isNoteBusy) return 'a note is being written'
-  if ((await read($, lastCompactAt)) !== null && (await read($, turnsSinceCompact)) === 0) return 'nothing new since the last compaction'
+  if (isCompacting) return 'a compaction is under way'
+  if (await isJustCompacted($)) return 'nothing new since the last compaction'
   return null
 }
 
-// Writes the note and lets it replace the context; the band counts it while it runs and
-// shows nothing after. A failure is a toast, and the session keeps its own context.
-// The note file is deleted once used either way: it was written for this session in the
-// middle of its work, not for a new conversation in the project, which would otherwise
-// start from it.
-const runAutoCompact = async ($: EngineInterface): Promise<boolean> => {
-  if (isNoteBusy) return false
-  isNoteBusy = true
-  try {
-    return await counted($, COMPACT_LABEL, async () => {
-      const from = turnSeq
-      const note = await writeNote($, (await read($, expiresAt)) ?? (await $.clock.now()), 'auto-compact')
-      if ('reason' in note) {
-        $.ui.toast(`Auto-compact: ${note.reason}.`)
-        return false
-      }
-      if (await dropStaleNote($, note.path, from)) return false
-      const applied = await applyNote($, note.text)
-      await deleteFile($, note.path)
-      await update($, handoff, (): Handoff => ({ status: 'idle', by: 'auto-compact' }))
-      if (!applied.isApplied) {
-        $.ui.toast(say(note.text, `Auto-compact: ${applied.reason}`, `自动压缩没有生效：${applied.reason}`))
-        return false
-      }
-      await markCompacted($)
-      return true
-    })
-  } finally {
-    isNoteBusy = false
-  }
-}
-
-// A prompt the model chose to answer from the note goes again, as the person's own words,
-// whether or not the note was applied: its answer was held back for it, so it is never lost.
+// A prompt the model chose to answer after compacting goes again, as the person's own words,
+// whether or not the context was compacted: its answer was held back for it, so it is never lost.
 const sendAgain = async ($: EngineInterface, text: string): Promise<void> => {
   const sent = await $.prompt.submit({ text, asUser: true }).catch(() => null)
   if (sent && !sent.drop) return
@@ -1099,7 +912,7 @@ const sendAgain = async ($: EngineInterface, text: string): Promise<void> => {
 const compactWhenAsked = async ($: EngineInterface, resend: string | null): Promise<void> => {
   const bar = await autoCompactBar($)
   if (bar) $.ui.log(`jimal-session: auto-compact skipped: ${bar}`, { to: 'debug' })
-  else await runAutoCompact($).catch(() => false)
+  else await runCompact($).catch(() => false)
   if (resend !== null) await sendAgain($, resend)
 }
 
@@ -1144,8 +957,7 @@ const usageReport = async ($: EngineInterface): Promise<string> => {
   }
   if (fresh?.cost) lines.push(`Session cost: ≈$${fresh.cost.usd.toFixed(2)}`)
   const warm = await read($, keepWarm)
-  const auto = await read($, autoHandoff)
-  lines.push(`Switches: Keep warm ${warm ? 'on' : 'off'}, Auto-handoff ${auto ? 'on' : 'off'}, Auto-compact ${(await read($, autoCompact)) ? 'on' : 'off'}`)
+  lines.push(`Switches: Keep warm ${warm ? 'on' : 'off'}, Auto-compact ${(await read($, autoCompact)) ? 'on' : 'off'}`)
   return lines.join('\n')
 }
 
@@ -1164,7 +976,6 @@ export const register: Register = (on, options) => {
     isCloud = await isCloudSession($)
     const { rateLimits: limits } = await $.session.usage().catch(() => ({ rateLimits: [] as RateWindow[] }))
     await keepLimits($, limits)
-    await pruneNotes($).catch(() => undefined)
     startedAt = await $.clock.now()
     // The prompt switches and the Details fold come back from the store.
     const keptPrompt = (await $.store.get(PROMPT_STORE_KEY).catch(() => undefined)) as Partial<PromptSwitches> | undefined
@@ -1184,9 +995,8 @@ export const register: Register = (on, options) => {
     const keptDetails = await $.store.get(DETAILS_STORE_KEY).catch(() => undefined)
     await update($, isDetailsOpen, () => keptDetails === true)
     const keptCompact = await $.store.get(AUTO_COMPACT_STORE_KEY).catch(() => undefined)
-    await update($, autoCompact, () => startValue(keptCompact, whereOption(options?.autoCompact)))
-    const keptHandoff = await $.store.get(AUTO_HANDOFF_STORE_KEY).catch(() => undefined)
-    await update($, autoHandoff, () => startValue(keptHandoff, whereOption(options?.autoHandoff)))
+    const wasHandoff = (await $.store.get(OLD_HANDOFF_STORE_KEY).catch(() => undefined)) === true
+    await update($, autoCompact, () => startValue(typeof keptCompact !== 'boolean' && wasHandoff ? true : keptCompact, whereOption(options?.autoCompact)))
     const keptUpdate = (await $.store.get(UPDATE_STORE_KEY).catch(() => undefined)) as Partial<PluginUpdate> | undefined
     if (keptUpdate && typeof keptUpdate === 'object') {
       await update($, pluginUpdate, () => ({
@@ -1200,11 +1010,6 @@ export const register: Register = (on, options) => {
     if (isUpdateDue(await read($, pluginUpdate), startedAt)) void runPluginUpdate($).catch(() => undefined)
     await $.command.register({ name: 'prompt-check', description: 'Open the Prompt check pane with the last corrections Fix English found' }).catch(() => undefined)
     await $.command.register({ name: 'english-review', description: 'Summarise the Fix English mistake log: the mistakes you make most, with examples and how to avoid them' }).catch(() => undefined)
-    // Asked once per machine: the answer is kept in the plugin store; a setting already off needs no question.
-    const settings = (await $.settings.read().catch(() => ({}))) as Record<string, unknown>
-    const choice = await $.store.get('idleCompaction').catch(() => undefined)
-    // Not in a cloud session: no band there to ask in, and its settings file goes with the container.
-    await update($, idleAsk, () => !isCloud && settings.idleCompaction !== false && choice === undefined)
     await $.tool.register({
       name: USAGE_TOOL,
       description:
@@ -1218,11 +1023,11 @@ export const register: Register = (on, options) => {
     await $.tool.register({
       name: COMPACT_TOOL,
       description:
-        "Replace this conversation's context with a handover note written from it, at a moment you choose. Works only while the user has Auto-compact on; each of their prompts then says so, with how full the context is. " +
-        'Two ways. Without resend_prompt: finish your reply as usual; once it ends, the note replaces the context. Use it when a stretch of work is finished (delivered and checked, committed where that applies) and what comes next will not need the detail. ' +
-        "With resend_prompt true: the user's latest message starts work unrelated to the conversation so far. Do not answer it: call this, say in one short line that you compact first, and end your reply. Once compacted, their message is sent again and you answer it from the note. " +
-        'Weigh it yourself: compacting loses whatever detail the note does not carry, and a small context costs little to keep. Do not compact mid-task, or when your reply asks the user something they will answer from this context. ' +
-        "Work still running in the background is no reason to hold back: the note carries it. Call it at most once per reply, from the main conversation only (a subagent's context is compacted by the engine).",
+        "Compact this conversation (its context becomes a summary of it) at a moment you choose. Works only while the user has Auto-compact on; each of their prompts then says so, with how full the context is. " +
+        'Two ways. Without resend_prompt: finish your reply as usual; once it ends, the context is compacted. Use it when a stretch of work is finished (delivered and checked, committed where that applies) and what comes next will not need the detail. ' +
+        "With resend_prompt true: the user's latest message starts work unrelated to the conversation so far. Do not answer it: call this, say in one short line that you compact first, and end your reply. Once compacted, their message is sent again and you answer it then. " +
+        'Weigh it yourself: compacting loses whatever detail the summary does not carry, and a small context costs little to keep. Do not compact mid-task, or when your reply asks the user something they will answer from this context. ' +
+        "Work still running in the background is no reason to hold back: the summary lists it. An idle conversation needs no call either: the mod compacts a large one by itself just before its prompt cache expires. Call it at most once per reply, from the main conversation only (a subagent's context is compacted by the engine).",
       inputSchema: {
         type: 'object',
         properties: {
@@ -1231,46 +1036,8 @@ export const register: Register = (on, options) => {
         additionalProperties: false,
       },
     }).catch(() => undefined)
-    await $.command.register({
-      name: 'handoff-now',
-      description: 'Write a handover note now and let it replace this conversation\'s context (old messages stay on screen); says whether it worked',
-    }).catch(() => undefined)
     $.clock.every(1000, () => void tick($).catch(() => undefined))
     return started
-  })
-
-  // The auto-handoff on demand: the way to try it without waiting out the cache, and to
-  // hand a long conversation over by hand. The host refuses a compaction under the command
-  // that asks for it, so the note is applied from a timer once the command has ended, as
-  // the auto-handoff applies it, and a toast says whether it worked.
-  on('command.run', { command: 'handoff-now' }, async $ => {
-    if (isNoteBusy) return { text: 'A handover note is being written already; try again once it is done.' }
-    // Held from the note's writing until its compaction, which runs after this command.
-    isNoteBusy = true
-    const at = await $.clock.now()
-    const note = await writeNote($, (await read($, expiresAt)) ?? at).catch((err: unknown) => ({ reason: String((err as Error)?.message ?? err) }))
-    if ('reason' in note) {
-      isNoteBusy = false
-      return { text: `Handover note not written: ${note.reason}.` }
-    }
-    $.clock.after(APPLY_DELAY_MS, () => {
-      void applyNote($, note.text)
-        .then(async applied => {
-          if (applied.isApplied) await markCompacted($)
-          $.ui.toast(appliedToast(note.text, applied))
-        })
-        .catch(() => undefined)
-        .finally(() => {
-          isNoteBusy = false
-        })
-    })
-    return {
-      text: say(
-        note.text,
-        `Handover note saved to ${note.path}; it replaces the old context once this command ends (a toast says whether it did).`,
-        `交接笔记已保存到 ${note.path}；命令结束后会替换旧的上下文（是否成功会有提示）。`,
-      ),
-    }
   })
 
   on('session.measure', async ($, e, next) => {
@@ -1301,23 +1068,22 @@ export const register: Register = (on, options) => {
     if (!(await read($, autoCompact))) return { result: 'Auto-compact is off; nothing changes.' }
     // A plugin can compact the main conversation only; the engine compacts a subagent's own.
     if ((e as { agentId?: string }).agentId !== undefined) return { result: "Only the main conversation compacts this way; a subagent's context is compacted by the engine when it fills. Nothing changes." }
-    if (isNoteBusy) return { result: 'A handover note is being written already; nothing changes.' }
+    if (isCompacting) return { result: 'A compaction is under way already; nothing changes.' }
     if ((e as { resend_prompt?: unknown }).resend_prompt !== true) {
       compactDue = { resend: null }
-      return { result: 'Noted. Finish your reply as usual; once it ends, a handover note replaces the context.' }
+      return { result: 'Noted. Finish your reply as usual; once it ends, the context is compacted.' }
     }
     if (turnPrompt === null) {
       compactDue = { resend: null }
       return { result: "The user's latest message cannot be sent again (it was not typed as a new turn, or it carries images), so answer it in this reply as usual; the context is compacted once the reply ends." }
     }
     compactDue = { resend: turnPrompt }
-    return { result: "Noted. Do not answer the user's message now: say in one short line that you compact first, and end your reply. Once compacted, their message is sent again and you answer it from the note." }
+    return { result: "Noted. Do not answer the user's message now: say in one short line that you compact first, and end your reply. Once compacted, their message is sent again and you answer it then." }
   })
 
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
       await update($, isBusy, () => true)
-      turnSeq += 1
       // A compaction asked for in an earlier turn that never completed does not carry over.
       compactDue = null
     }
@@ -1343,69 +1109,38 @@ export const register: Register = (on, options) => {
     return result
   })
 
-  // The compaction this mod asks for: the saved note stands in for the summary,
-  // so no model request reads the cold transcript.
+  // Any compaction of the main conversation (this mod's, /compact, the engine's own) counts as
+  // the last one. The /compact this mod runs carries a short mark in place of its instructions.
   on('session.compact', async ($, e, next) => {
-    if (e.agentId !== undefined) return next(e)
-    const isOurs = e.instructions?.startsWith(COMPACT_MARK) === true || (e.instructions?.trim() === COMPACT_ARG && pendingNote !== null)
-    if (!isOurs) return next(e)
-    const note = e.instructions?.trim() === COMPACT_ARG ? (pendingNote ?? '') : (e.instructions ?? '').slice(COMPACT_MARK.length).trim()
-    if (!note) return { skip: 'jimal-session: the handover note was not there to apply' }
-    await update($, handoff, prev => ({ ...prev, isApplied: true }))
-    const messages: SessionMessage[] = [
-      { role: 'user', text: noteMessage(note), toolUses: [] },
-      { role: 'assistant', text: noteAck(note), toolUses: [] },
-    ]
-    return { messages }
-  }).catch(($, e, next) =>
-    // Never let a failed answer fall through to a model compaction of the cold transcript.
-    e.instructions?.startsWith(COMPACT_MARK) || e.instructions?.trim() === COMPACT_ARG ? { skip: 'jimal-session: the handover note could not be applied' } : next(e),
-  )
+    if (e.agentId !== undefined || e.trigger === 'precompute') return next(e)
+    const isOurs = e.instructions?.trim() === COMPACT_ARG
+    const r = await next(isOurs ? { ...e, instructions: COMPACT_INSTRUCTIONS } : e)
+    if (r.messages) {
+      if (isOurs) isMarkAnswered = true
+      await markCompacted($)
+    }
+    return r
+  })
 
   on('prompt.submit', async ($, e, next) => {
     if (e.command || e.isMeta) return next(e)
     // Fix English and Shape prompt on the prompt as typed, both when both are on (see the
-    // helpers above); a note loaded for a fresh conversation goes as it is.
-    const withPrompt = async (p: typeof e) => {
-      const e = p
-      if (e.command || e.isMeta || !isTyped(e)) return next(e)
-      // What the person typed; the host's leading blocks go on before it as they came.
-      const { prefix, typed: text } = splitTyped(e.text)
-      const { body, added, review } = await promptExtras($, text, 'above')
-      // The turn this prompt starts is held to its review, if it carries one; any earlier is over.
-      if (review) await expectCheck($)
-      else checkDue = null
-      // Auto-compact: a prompt that opens a turn is kept as it could be sent again, and the
-      // context's fill rides beside it, for the session's own choice of moment.
-      if (!e.turnId) {
-        turnPrompt = ((e as { attachments?: readonly unknown[] }).attachments?.length ?? 0) > 0 ? null : body
-        if (await read($, autoCompact)) added.push(await compactHint($))
-      }
-      if (body === text && added.length === 0) return next(e)
-      return next({ ...e, text: prefix + body, ...(added.length > 0 ? { context: [...(e.context ?? []), ...added] } : {}) })
+    // helpers above).
+    if (!isTyped(e)) return next(e)
+    // What the person typed; the host's leading blocks go on before it as they came.
+    const { prefix, typed: text } = splitTyped(e.text)
+    const { body, added, review } = await promptExtras($, text, 'above')
+    // The turn this prompt starts is held to its review, if it carries one; any earlier is over.
+    if (review) await expectCheck($)
+    else checkDue = null
+    // Auto-compact: a prompt that opens a turn is kept as it could be sent again, and the
+    // context's fill rides beside it, for the session's own choice of moment.
+    if (!e.turnId) {
+      turnPrompt = ((e as { attachments?: readonly unknown[] }).attachments?.length ?? 0) > 0 ? null : body
+      if (await read($, autoCompact)) added.push(await compactHint($))
     }
-    const ho = await read($, handoff)
-
-    // This session's note stands in for the old context once applied (writeHandoff): the
-    // first prompt after it uses it up. One that was not applied is kept for a new
-    // conversation in this project, and this session goes on with its own context.
-    if (ho.path) {
-      if (ho.isApplied) await deleteFile($, ho.path)
-      await update($, handoff, () => ({ status: 'idle' }))
-      return withPrompt(e)
-    }
-
-    // A fresh conversation in this project starts from the newest note left for it.
-    if ((await $.session.turns()) === 0) {
-      const [newest] = await listNotes($)
-      const note = newest ? await readNote($, newest.path) : null
-      if (newest && note) {
-        await deleteFile($, newest.path)
-        $.ui.toast(say(note, 'Handover note loaded into this prompt.', '交接笔记已载入这条消息。'))
-        return next({ ...e, text: `${noteMessage(note)}\n\n---\n\n${e.text}` })
-      }
-    }
-    return withPrompt(e)
+    if (body === text && added.length === 0) return next(e)
+    return next({ ...e, text: prefix + body, ...(added.length > 0 ? { context: [...(e.context ?? []), ...added] } : {}) })
   })
 
   // Fix English, while the draft is typed: a keystroke, a paste, a history recall or a fill.
@@ -1518,8 +1253,6 @@ export const register: Register = (on, options) => {
     const session = windowOf(limits, 'five_hour')
     const week = windowOf(limits, 'seven_day')
     const isWarm = await read($, keepWarm)
-    const isAuto = await read($, autoHandoff)
-    const ho = await read($, handoff)
     const sw = await read($, promptSwitches)
     const isOpen = await read($, isDetailsOpen)
     const up = await read($, pluginUpdate)
@@ -1528,15 +1261,11 @@ export const register: Register = (on, options) => {
 
     const isCompact = await read($, autoCompact)
     const compactedAt = await read($, lastCompactAt)
-    // Auto-compact's note shows only while it is under way (counted in promptStatus), never after.
-    const note =
-      ho.by === 'auto-compact' ? '' : ho.status === 'writing' ? 'writing note…' : ho.status === 'saved' ? (ho.isApplied ? 'note applied' : 'note saved') : ho.status === 'unapplied' ? 'note not applied' : ho.status === 'failed' ? 'note failed' : ''
     // The middle of the row: what a feature is doing now, else the switches that are on,
     // scrolled by the tick when they do not fit.
-    const working = (await read($, promptStatus)) || (note ? `◷ Handoff · ${note}` : '')
+    const working = await read($, promptStatus)
     const onList = [
       ...(isWarm ? ['Keep warm'] : []),
-      ...(isAuto ? ['Auto-handoff'] : []),
       ...(isCompact ? ['Auto-compact'] : []),
       ...(sw.fixEnglish ? ['Fix English', ...(sw.inReply ? ['In reply'] : []), ...(sw.inPane ? ['In pane'] : [])] : []),
       ...(sw.shapePrompt ? ['Shape prompt'] : []),
@@ -1551,7 +1280,7 @@ export const register: Register = (on, options) => {
     // The buttons keep the right end; when the row is short, the figures give way one at a
     // time: the middle, then the week, then the 5-hour window, then the cache line shrinks to
     // its minutes (in cells: dot, texts, bars and gaps, padding).
-    const buttonsW = HANDOFF_ALL_W + 2 + DETAILS_W
+    const buttonsW = COMPACT_ALL_W + 2 + DETAILS_W
     const room = e.props.bodyColumns - (buttonsW + 4)
     const width = (parts: string[]) => parts.reduce((w, p) => w + p.length + 3, 0)
     const cacheShort = cache.replace(/^cache (warm )?/, '') || cache
@@ -1591,7 +1320,7 @@ export const register: Register = (on, options) => {
       </Box>
     ) : null
 
-    // One line of plain figures between bars: `● cache warm 24m | 1h 95% · 13h 18% | ● Auto-handoff`;
+    // One line of plain figures between bars: `● cache warm 24m | 1h 95% · 13h 18% | ● Auto-compact`;
     // past the estimate, the line is cut at its end rather than move the buttons.
     const figures = (
       <Box key="figures" flexDirection="row" alignItems="center" columnGap={2} flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
@@ -1628,7 +1357,7 @@ export const register: Register = (on, options) => {
     }
     const buttons = (
       <Box key="buttons" flexDirection="row" alignItems="center" columnGap={2} flexShrink={0}>
-        <Button key="handoff-all" label="Handoff all" plain onPress={() => void requestHandoffAll($).catch(() => undefined)} />
+        <Button key="compact-all" label="Compact all" plain onPress={() => void requestCompactAll($).catch(() => undefined)} />
         <Button key="details" label={`Details ${isOpen ? '▴' : '▾'}`} plain onPress={() => void setDetails(!isOpen)} />
       </Box>
     )
@@ -1700,22 +1429,12 @@ export const register: Register = (on, options) => {
       <Box key="details" flexDirection="row" flexWrap="wrap" alignItems="flex-start" columnGap={gap} rowGap={gap} paddingX={1}>
         <Box key="left-boxes" flexDirection="column" rowGap={gap} flexShrink={0}>
         {box('session', 'Session', [
-          // Keep warm and Auto-handoff exclude each other: turning one on turns the other off.
-          // Keep warm runs for KEEP_WARM_MAX_MS at most, then turns itself off (tick).
+          // Keep warm runs for KEEP_WARM_MAX_MS at most, then turns itself off (tick). While it is on
+          // it takes the cache's last minute; Auto-compact takes the one after it ends.
           row('keep-warm', 'Keep warm', isWarm, async () => {
             await update($, keepWarm, v => !v)
             await update($, keepWarmUntil, () => (isWarm ? null : at + KEEP_WARM_MAX_MS))
-            if (!isWarm) await update($, autoHandoff, () => false)
           }),
-          row('auto-handoff', 'Auto-handoff', isAuto, async () => {
-            const value = await update($, autoHandoff, v => !v)
-            await $.store.set(AUTO_HANDOFF_STORE_KEY, value).catch(() => undefined)
-            if (!isAuto) {
-              await update($, keepWarm, () => false)
-              await update($, keepWarmUntil, () => null)
-            }
-          }),
-          // Auto-compact goes with either: it lets the session compact when it judges the moment right.
           row('auto-compact', 'Auto-compact', isCompact, async () => {
             const value = await update($, autoCompact, v => !v)
             await $.store.set(AUTO_COMPACT_STORE_KEY, value).catch(() => undefined)
@@ -1752,28 +1471,10 @@ export const register: Register = (on, options) => {
       </Box>
     ) : null
 
-    // Asked once: Claude Code's idle compaction fires before the auto-handoff and overrides
-    // its note on return. `Turn off` writes the setting; either answer is kept for good.
-    const decideIdle = async (choice: 'keep' | 'off') => {
-      await $.store.set('idleCompaction', choice).catch(() => undefined)
-      await update($, idleAsk, () => false)
-      if (choice !== 'off') return
-      const fault = await turnOffIdleCompaction($).catch((err: unknown) => String(err))
-      $.ui.toast(fault ? `idleCompaction not changed: ${fault}` : '"idleCompaction": false written to ~/.claude/settings.json (new sessions use it).')
-    }
-    const ask = (await read($, idleAsk)) ? (
-      <Box key="idle-ask" flexDirection="row" flexWrap="nowrap" alignItems="center" columnGap={2} overflow="hidden" paddingX={1}>
-        <Text color={AMBER} wrap="truncate-end">Claude Code's idle compaction (at 54m) overrides auto-handoff:</Text>
-        <Button key="idle-keep" label="Keep on" plain onPress={() => void decideIdle('keep')} />
-        <Button key="idle-off" label="Turn off" plain onPress={() => void decideIdle('off')} />
-      </Box>
-    ) : null
-
     // One row always: the figures from the left, the buttons at the right end; the Details
     // boxes under it while unfolded.
     return (
       <Box flexDirection="column">
-        {ask}
         <Box flexDirection="row" flexWrap="nowrap" alignItems="center" columnGap={2} overflow="hidden" paddingRight={1}>
           {figures}
           {buttons}

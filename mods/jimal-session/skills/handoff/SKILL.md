@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Write a handover note that lets a fresh conversation pick up this work without the old context. Use when the user asks for a handoff or handover note, or before the conversation is cleared or compacted.
+description: Write a handover note that lets a fresh conversation pick up this work without the old context. Use when the user asks for a handoff or handover note.
 ---
 
 Write a handover note for the conversation so far. A new conversation will start from this note alone, without any of the earlier messages, so it must carry everything needed to continue the work.
@@ -39,4 +39,4 @@ Rules:
 - Never include secrets (keys, tokens, passwords); write a placeholder instead.
 - Output only the note, starting with the first heading.
 
-When invoked by hand (not by the jimal-session mod), also save the note with the Write tool to `~/.claude/handoffs/<project-key>/<YYYYMMDD-HHMMSS>-manual.md`, where `<project-key>` is the project's root path with every character that is not a letter or digit replaced by `-` (for example `E:\AI workflow` becomes `E--AI-workflow`), and tell the user the path.
+Also save the note with the Write tool to `~/.claude/handoffs/<project-key>/<YYYYMMDD-HHMMSS>-manual.md`, where `<project-key>` is the project's root path with every character that is not a letter or digit replaced by `-` (for example `E:\AI workflow` becomes `E--AI-workflow`), and tell the user the path: a new conversation starts from the note when it is asked to read that file.
