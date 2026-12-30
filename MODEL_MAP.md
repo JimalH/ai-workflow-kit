@@ -45,10 +45,7 @@ out; which of them goes first for a kind of work is in the Map below.
   placing, not a measurement.
 - Not placed: Kimi K3.1 Pro and K3.2 Flash `high` tested close to DeepSeek `high`, but are only
   reachable through a third-party relay. Not used: GLM 5.3, GLM 5.3 Flash, K3.2 Flash `low`.
-- Private code goes to DeepSeek through the OpenCode Go subscription or through dsh (the vendor's own
-  API), never through another relay. OpenCode's documentation (read 2026-12-30) gives 0 days of
-  retention for the DeepSeek V4 family, with a footnote not checked here, and blocks paid endpoints
-  that train on requests unless the workspace allows them; leave that setting off.
+- Private code goes to DeepSeek through dsh (the vendor's own API), never through a relay.
 
 ## Who reviews
 
@@ -125,6 +122,8 @@ that cost least, and a stronger model reviews it.
 
 The rows for research, mechanical and bulk work were filled in from this division by the Coordinator.
 Research that needs the web goes to Claude Sonnet 5.6: `agy-settings.json` blocks web access.
+Where a row names OpenCode Go, private code goes through dsh (`deepseek-flash`, same effort) instead: see
+Levels.
 
 | Work | Tool | Model | Effort | When the first choice is short of quota |
 |---|---|---|---|---|
@@ -216,8 +215,9 @@ From its documentation, read 2026-12-30, and one round of judging runs that day.
 one `tools/model_bench/run_one.ps1` uses, with the provider name changed; **this exact form has not been
 run yet**, so try it on a small task first.
 
-- Model ids: `https://opencode.ai/inference/go/v1/models`. DeepSeek V4.1 Flash has to be allowed once in the
-  workspace's privacy settings (region "Global").
+- Not for private code (see Levels).
+- Model ids: `https://opencode.ai/inference/go/v1/models`. DeepSeek models work only after an
+  administrator selects "Global" under Settings > Privacy > Regions.
 - `--auto` approves whatever the configuration does not deny, and opencode has no sandbox. Use a
   configuration like `tools/model_bench/opencode.json`: file tools in the run folder only, `python` and
   read-only commands. The effort levels (`#high`) are variants defined there for another provider name; copy
