@@ -1,6 +1,6 @@
 # Model Map
 
-Last updated: 2026-12-26
+Last updated: 2026-12-31
 Next re-test due: by 2027-03 (every one to three months, or when a model is taken into use or retired)
 
 Which tool, model and reasoning effort fills each tier of the AI rules (Section 6, Model
@@ -21,16 +21,27 @@ version of a model named here is available in the tool (Opus 5.5 -> 5.6, `gpt-6.
 
 ## Levels
 
-Set by the user, 2026-12-23; DeepSeek `high` moved from level 2 to 3 on 2026-12-26. Models on one level stand in for each other when a quota runs
+Set by the user, 2026-12-23; DeepSeek `high` moved from level 2 to 3 on 2026-12-26; Gemini added
+on 2026-12-31. Models on one level stand in for each other when a quota runs
 out; which of them goes first for a kind of work is in the Map below.
 
 | Level | Models | Work |
 |---|---|---|
 | 1 | Claude Fable 5.2 `high`; `gpt-6.3-astra` `high` | Hard design; code where a mistake is costly; review (not Fable, see Who reviews) |
-| 2 | Claude Opus 5.6; `gpt-6.2-sol` | Coordination (Opus); implementation with open decisions; review |
-| 3 | Claude Sonnet 5.6; `gpt-6.1-terra`; DeepSeek V4.1 Flash `high` | Research, reading code, documents; implementation with a pinned spec (DeepSeek takes most of it) |
+| 2 | Claude Opus 5.6; `gpt-6.2-sol`; Gemini 4 Neon `high`; Gemini Helium `high` | Coordination (Opus); implementation with open decisions; review (not Helium, see Who reviews) |
+| 3 | Claude Sonnet 5.6; `gpt-6.1-terra`; DeepSeek V4.1 Flash `high`; Gemini 4 Carbon `high` | Research, reading code, documents; implementation with a pinned spec (DeepSeek takes most of it) |
 | 4 | Claude Haiku 5.5; DeepSeek V4.1 Flash `low` | Mechanical and bulk work |
 
+- How a level is set (the user's decisions, 2026-12-30 and 31): mainly by quality, not by the overall
+  score, which also counts time, tokens and cost. Quality is the blind score of the judges of the
+  three big vendors (`gpt-6.3-astra`, Claude Fable 5.2, Gemini 4 Neon), each without its own vendor's
+  models, combined by the order and gaps each judge gives. Scores a judge gives its own vendor, and
+  those of weaker judges (DeepSeek, Kimi), are shown for reference only. The review test and public
+  leaderboards are read beside it, because the coding tasks are small.
+- Gemini is for auxiliary work and cross-review of other models' work, not a first choice in the Map
+  below: it runs on a login with a small quota. By coding quality alone Neon would be on level 3
+  (7.9); it is on level 2 for its reviewing and its public scores. Carbon is no better than Neon in
+  anything tested, and slower and dearer, so take Neon first.
 - `gpt-6.2-sol`, Sonnet 5.6, terra and Haiku were not in the December tests; their level is a
   placing, not a measurement.
 - Not placed: Kimi K3.1 Pro and K3.2 Flash `high` tested close to DeepSeek `high`, but are only
@@ -39,15 +50,16 @@ out; which of them goes first for a kind of work is in the Map below.
 
 ## Who reviews
 
-Set by the user, 2026-12-26. Any model of level 1 or 2 may review any work, as long as it is from
-another vendor than the author. The levels of author and reviewer are not compared, and there is
+Set by the user, 2026-12-26; Gemini added 2026-12-31. Any model of level 1 or 2 may review any work,
+as long as it is from another vendor than the author. The levels of author and reviewer are not compared, and there is
 no order among those that qualify: take the one with quota to spare.
 
 | Author | Reviewer |
 |---|---|
-| A Claude model | `gpt-6.3-astra` or `gpt-6.2-sol` |
-| An OpenAI model | Claude Opus 5.6 |
-| A DeepSeek model | `gpt-6.3-astra`, `gpt-6.2-sol` or Claude Opus 5.6 |
+| A Claude model | `gpt-6.3-astra`, `gpt-6.2-sol` or Gemini 4 Neon |
+| An OpenAI model | Claude Opus 5.6 or Gemini 4 Neon |
+| A DeepSeek model | `gpt-6.3-astra`, `gpt-6.2-sol`, Claude Opus 5.6 or Gemini 4 Neon |
+| A Gemini model | `gpt-6.3-astra`, `gpt-6.2-sol` or Claude Opus 5.6 |
 
 - The effort is not fixed: it is chosen for each review by the weight of the work, as for any other
   work (AI rules, Model Assignment). The review tests under Evidence were run at `high`.
@@ -56,6 +68,9 @@ no order among those that qualify: take the one with quota to spare.
 - DeepSeek V4.1 Flash `high` is on level 3, so it does not review: on two drafts it found 2 of the
   known causes a review on average against 3.3 for Opus, and it missed a wrong result twice. What
   it reports is real, so it may be asked for an extra review beside one of the above.
+- **Gemini Helium does not review either**: it found 2 of 7 and 2 of 11 known causes, like DeepSeek.
+  Gemini 4 Neon found 5 and 5 of 7, 4 and 2 of 11, no fewer than Opus 5.6, in 11 to 13 minutes a
+  review; `xhigh` is its strongest level, tested as a judge only.
 - When none of them has quota left: wait, or ask the user; a review by the author's own vendor
   is not an independent one, and the report says so.
 
@@ -131,6 +146,7 @@ Verify always (the report is never accepted without the Coordinator's own checks
 |---|---|---|---|
 | Claude | subscription | Claude Fable has its own limit and is cut off while the weekly window still has most of its room | Fable: coordination (the user's choice, 2026-11-18), the "hard design" row, no reviews, nothing routine. Window: at about 70 % move routine and mechanical work to Codex and DeepSeek; stop at about 90 % |
 | Codex | subscription, shared with the user's own assistant use | the weekly window | about 80 %; usage cannot be read from the CLI, so ask the user before a batch the size of a milestone |
+| Gemini | subscription, through the Antigravity CLI's login; one quota for all machines | the five-hour window: 6 small coding runs and 6 reviews (2 cut off) used one up and 26 points of the week | auxiliary work and cross-review only; paid credits stay off |
 | DeepSeek | pay per token, prepaid | the balance | none set; a small task costs a few cents |
 
 ## How to call each tool without a user
@@ -142,11 +158,12 @@ Verify always (the report is never accepted without the Coordinator's own checks
 | Claude Code | `claude -p "<task>" --model <id> --effort <level> --output-format json --permission-mode acceptEdits --allowedTools ...` (allow only the tools the task needs) |
 | Codex CLI | `codex exec --json -m <id> -c model_reasoning_effort=<level> -c approval_policy=never -s workspace-write -C <DIR> "<task>"`; a review uses `-s read-only`; add `-c memories.use_memories=false -c memories.generate_memories=false` when the run must not recall earlier sessions (reviews, fixes) |
 | dsh | `dsh headless --json --approval-policy never --patch <patch.yml> "<task>"`, started in `<DIR>`; the patch sets `model` and `reasoningEffort` on the `agent-default-model` entry; continue a session with `--session-id <id>` |
+| Antigravity CLI (Gemini) | `agy -p "<task>" --model <id> --mode accept-edits --settings <kit>/tools/model_bench/agy-settings.json --output-format stream-json --print-timeout 3000s`, started in `<DIR>` with stdin closed; see the section on `agy` below |
 
 - Model ids: `claude-fable-5-2`, `claude-opus-5-6`, `claude-sonnet-5-6`, `claude-haiku-5-5`,
   `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `deepseek-flash` (the newest found on
   2026-12-22; `deepseek-flash` ran on 2026-12-23, its exact version was not checked).
-- All three read a global instruction file that points to the AI rules: `~/.claude/CLAUDE.md`,
+- The first three read a global instruction file that points to the AI rules: `~/.claude/CLAUDE.md`,
   `~/.codex/AGENTS.md`, `~/.dsh/AGENTS.md`. Project rules go in `AGENTS.md` at the project
   root (dsh also reads `CLAUDE.md`; Codex does not by default).
 - Write limits: Codex and dsh write only inside `<DIR>` in `workspace-write` (add folders
@@ -155,6 +172,27 @@ Verify always (the report is never accepted without the Coordinator's own checks
   `dsh --patch <file> headless ...` fails with "--profile <name> is required".
 - dsh token use: sum the `usage` of every `{"type":"status","phase":"step_end"}` event in
   the `--json` output.
+
+### agy (Gemini through the Antigravity CLI)
+
+Used on Windows, 2026-12-30 and 31, agy 1.6.4 and 1.6.6.
+
+- Model ids carry the level: `gemini-4-neon-high`, `gemini-helium-high`, `gemini-4-carbon-high`
+  (`agy models` lists them; Neon and Helium also have `-xhigh`, Carbon stops at `-high`).
+- It uses the existing sign-in. Take `GEMINI_API_KEY` and `GOOGLE_API_KEY` out of the environment for
+  the run and keep `useG1Credits` false in the settings file, so nothing is billed.
+- Quota: `agy usage` prints the percentage left of the five-hour and the weekly window. With none left a run
+  stops with code 429 and exit code 3.
+- **A refused command looks like success**: exit code 0, status `SUCCESS`, but the answer is empty or cut
+  short. Read `denied_actions` in the last (`result`) line and the answer itself; continue with
+  `--conversation <id>` (the id is in the first line), giving `--model` and `--settings` again. 5 of the first
+  11 judge and review runs had one refusal each, for `$` or escaped quotes in a `python -c`: tell the model to
+  put such code in a file.
+- **The settings are not a sandbox.** They keep the file tools in `<DIR>` (the user's temp folder stays open) and
+  the shell to single `python` commands, but python itself reads and writes anywhere. `--sandbox` exists
+  and was not tested. Never use `--dangerously-skip-permissions`, though the error text suggests it.
+- Set `--print-timeout`: the default waits without limit.
+- `agy` may not be on PATH: `%LOCALAPPDATA%\agy\bin`.
 
 ### dsh on Windows: where `<DIR>` may be
 
@@ -203,6 +241,9 @@ tokens would cost through the API.
 | gpt-6.1-terra | 1.00 | 0.05 | 5.00 | same |
 | deepseek-flash | 0.15 | 0.003 | 0.60 | https://api-docs.deepseek.com/quick_start/pricing (off-peak; peak is double, Mon-Fri 01:00-04:00 and 06:00-10:00 UTC) |
 | deepseek-v4-pro | 0.66 | 0.022 | 1.98 | same |
+| Gemini 4 Carbon | 4.00 | 0.20 | 20.00 | https://aistudio.google.com/docs/pricing (read 2026-12-30) |
+| Gemini 4 Neon | 3.00 | 0.15 | 15.00 | same |
+| Gemini Helium | 1.50 | 0.075 | 7.50 | same |
 | Claude models | - | - | - | cost is reported by `claude -p --output-format json` (`total_cost_usd`) |
 
 ## Evidence
@@ -301,6 +342,13 @@ The kit's own test (`tools/model_bench/`, results in `tools/model_bench/results/
   and 3 of 11 known causes, the most serious bug in one review of two, no false alarm, 7 to 9
   minutes and $0.07 a review off-peak. The bar set before the run (3 a review, as Opus; the most
   serious bug at least once; no false alarm) was missed on the first point.
+- 2026-12-30 and 31, Gemini 4 Carbon, Gemini 4 Neon and Gemini Helium at `high`
+  (`results/2026-12-30-gemini.md`, score table `2026-12-30-gemini-table.png`). All pass the hidden
+  checks of `cron` and `semrange`. All 21 submissions were judged afresh. Quality by the three main
+  judges: Fable `high` 9.5, Opus 5.6 `high` 8.7, Helium 8.5, Astra `high` 8.1, Neon 7.9, DeepSeek
+  `high` 7.7, Carbon 7.5; half a point is within the noise. By this score alone Astra would be on
+  level 2; it stays on level 1 for its reviewing. Artificial Analysis Intelligence Index at `high`
+  the same day: Opus 5.6 61, Fable 58, Astra 58, Neon 57, Carbon 55, Helium 50, DeepSeek 37.
 - Claude Sonnet 5.6 is in use under the newest-version rule, not yet tested with the kit;
   `gpt-6.2-sol` was tested as a reviewer only.
 
@@ -332,5 +380,5 @@ part of `tools/model_bench/`):
    model already in the map is used at once; these steps follow when there is time.
 2. Check the leaderboards above for the new model and effort level; note score and date.
 3. Run `tools/model_bench/` for the models in the map (its README has the steps) and add the
-   results file.
+   results file. Quality comes from judges of the three big vendors, set as under Levels.
 4. Update the rows, the prices, "Last updated" and "Next re-test due"; commit.
