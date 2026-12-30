@@ -216,8 +216,7 @@ Verify always (the report is never accepted without the Coordinator's own checks
 - A switch from DeepSeek to Kimi or GLM does not relieve OpenCode Go: they draw on the same quota, and Kimi uses it up
   much faster (estimated requests in five hours on the base plan: DeepSeek 43,300, Kimi K3.2 Flash 2,650, GLM 5.3
   2,640, Kimi K3.1 Pro 588). Take them for the work they do better, not to save quota.
-- The pace rule replaces the fixed 70 % mark of the AI rules (Section 10.3) for spreading work; its stop at about
-  90 % stands.
+- The AI rules (Section 10.3, from v1.11) hold the same pace rule and the stop at about 90 %.
 
 ## How to call each tool without a user
 
