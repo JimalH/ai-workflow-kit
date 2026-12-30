@@ -43,16 +43,18 @@ out; which of them goes first for a kind of work is in the Map below.
   take Neon first.
 - `gpt-6.2-sol`, Sonnet 5.6, terra and Haiku were not in the December tests; their level is a
   placing, not a measurement.
-- Not placed: Kimi K3.1 Pro and K3.2 Flash `high` tested close to DeepSeek `high`, but are only
-  reachable through a third-party relay. Not used: GLM 5.3, GLM 5.3 Flash, K3.2 Flash `low`.
-- Private code goes to DeepSeek through dsh (the vendor's own API), never through a relay.
+- Kimi K3.1 Pro (7.9), Kimi K3.2 Flash (7.3) and GLM 5.3 (6.9), all at `high` through OpenCode Go, have the
+  quality of level 3 and are stand-ins there; they do not review. Not used: GLM 5.3 Flash, and Kimi K3.2
+  Flash and GLM 5.3 at `low`.
+- Private code goes to DeepSeek through dsh (the vendor's own API), never through a relay. OpenCode Go
+  counts as a relay here, so Kimi and GLM get no private code.
 
 ## Who reviews
 
 Set by the user, 2026-12-26; Gemini added 2026-12-31. Any model of level 1 or 2 may review any work,
-as long as it is from another vendor than the author. The levels of author and reviewer are not compared, and there is
-no order among those that qualify: take the one with quota to spare. All work by DeepSeek is reviewed
-this way before it is accepted.
+as long as it is from another vendor than the author. The levels of author and reviewer are not
+compared, and there is no order among those that qualify: take the one with quota to spare (Who gets the
+work, below). All work by DeepSeek, Kimi and GLM is reviewed this way before it is accepted.
 
 | Author | Reviewer |
 |---|---|
@@ -60,6 +62,7 @@ this way before it is accepted.
 | An OpenAI model | Claude Opus 5.6 or Gemini 4 Neon |
 | A DeepSeek model | `gpt-6.3-astra`, `gpt-6.2-sol`, Claude Opus 5.6 or Gemini 4 Neon |
 | A Gemini model | `gpt-6.3-astra`, `gpt-6.2-sol` or Claude Opus 5.6 |
+| A Kimi or GLM model | `gpt-6.3-astra`, `gpt-6.2-sol`, Claude Opus 5.6 or Gemini 4 Neon |
 
 - The effort is not fixed: it is chosen for each review by the weight of the work, as for any other
   work (AI rules, Model Assignment). The review tests under Evidence were run at `high`.
@@ -86,59 +89,85 @@ Only what was measured. "Not tested" means no claim either way.
 | Noticing a contradiction in the brief | DeepSeek `low` did not; others not tested | 2026-11-18 trial |
 | Finding bugs in an existing project | Not tested | |
 
-### Which model for which kind of task
-
-One small table instead of a leaderboard per kind (the user's decision, 2026-12-31). From public
-benchmarks read on 2026-12-30, except where it says the kit's own tests. Update it when a new model is
-taken into use. Where nothing reliable was found it says "by level".
-
-| Kind of task | First choice | Second choice | Basis |
-|---|---|---|---|
-| UI, web pages | `gpt-6.3-astra` | Claude Opus 5.6 | First and second in two user-vote rankings. [Arena WebDev](https://arena.ai/leaderboard/code/webdev/pareto): Astra 1938 at $9.49 a task, Opus 1853 at $3.64 |
-| 3D scenes in a web page | `gpt-6.3-astra` | Claude Opus 5.6; `gpt-6.2-sol` to save cost | Astra is first in [Arena 3D](https://arena.ai/leaderboard/code/webdev/3d) and [AA-3D](https://www.benchleader.com/benchmarks/aa_3d) |
-| Writing code | by level | | The top of the public rankings is close; Fable 5.2 `high` is first in the kit's blind scores |
-| Reviewing code | `gpt-6.3-astra` | `gpt-6.2-sol` | The kit's own review tests; the author's vendor is left out (Who reviews) |
-| Creative writing | `gpt-6.3-astra` | Claude Opus 5.6 | Astra is level with the first in [Arena](https://arena.ai/leaderboard/chat/text/creative-writing) and second in an [AI-judged test](https://www.benchmarkalmanac.com/benchmarks/lech-mazur-creative-writing/), where Opus is first |
-| Reports, spreadsheets, office documents | Claude Opus 5.6 | Claude Fable 5.2 | Level at `high` in [AA-Briefcase](https://artificialanalysis.ai/evaluations/aa-briefcase); Fable slightly ahead at the highest effort |
-| Factual questions | Claude Opus 5.6 | check with Gemini 4 Neon | Best combined score in AA-Omniscience ([reprint](https://hwbusters.com/systems/claude-opus-5-6-sonnet-5-6-benchmarks-vs-gpt-6-3-gemini-local-ai/5/)); hallucination rate Neon 14 %, Opus 31 %, Astra 64 % |
-| Project plans, writing in Chinese | by level | | No reliable public data found |
-
-- Public rankings mostly test the highest effort; Astra's UI, 3D and Arena writing scores are at `max`. At
-  `high`, the usual level here, its lead may be smaller.
-- The 3D rankings cover scenes in a browser only. For modelling in Blender, CAD or 3D printing no data was
-  found: try it before relying on any model.
-- Art and 3D: try Astra first. Whether Claude takes a part of them is not decided.
-- User votes show which result people like better, not which is correct.
-
 ## Map
 
-Division of work (the user's decision, 2026-12-31): the work that uses the most tokens goes to the models
-that cost least, and a stronger model reviews it.
+Division of work (the user's decisions, 2026-12-31). Every provider's quota is tight, so each kind of work
+has several candidates, and the one that gets the work is chosen by how fast each quota is being used.
 
-- **DeepSeek** (OpenCode Go subscription, `high`) does the bulk of the execution.
-- **Gemini** takes a further share: Helium writes code and does research, Neon does the cross-review.
+- **DeepSeek** does the bulk of the execution, reviewed by a stronger model.
+- **Gemini** takes a further share: Helium writes code and does research, Neon does cross-review.
 - **Claude** is mainly for design, review and the hard problems.
-- **Codex** reviews, stands in for the others, and is tried first for art and 3D.
+- **OpenAI (Codex)** reviews, shares the implementation, and is tried first for art and 3D.
+- **Kimi and GLM** stand in.
 
-The rows for research, mechanical and bulk work were filled in from this division by the Coordinator.
-Research that needs the web goes to Claude Sonnet 5.6: `agy-settings.json` blocks web access.
-Where a row names OpenCode Go, private code goes through dsh (`deepseek-flash`, same effort) instead: see
-Levels.
+### Candidates
 
-| Work | Tool | Model | Effort | When the first choice is short of quota |
-|---|---|---|---|---|
-| Coordination: talking to the user, briefs, checking results | Claude Code (main session) | the session's default model (Claude Fable 5.2 today) | default | Claude Opus 5.6, when Fable's limit keeps cutting work short; the user decides the switch |
-| Hard design; code where a mistake is costly | Claude Code (subagent) | Claude Fable 5.2 | high | Codex CLI, gpt-6.3-astra, high (same level); then Claude Opus 5.6 at high and tell the user |
-| Implementation with a pinned spec (interfaces, allowed files and acceptance commands written in the brief): most ordinary work | opencode (OpenCode Go) | DeepSeek V4.1 Flash | high | agy, Gemini Helium, high; then Codex CLI, gpt-6.2-sol, medium; then Claude Sonnet 5.6, medium |
-| Implementation with open decisions, or that needs judgement about intent: settle the decisions first where possible, then use the row above | Claude Code (subagent) | Claude Opus 5.6 | medium | Codex CLI, gpt-6.2-sol, high |
-| Research, reading code, documents (a finished report: see the table above) | agy | Gemini Helium | high | Claude Sonnet 5.6, medium; then Codex CLI, gpt-6.1-terra, medium |
-| Mechanical work: scaffolding, config, running tests and reporting | opencode (OpenCode Go) | DeepSeek V4.1 Flash | high | Claude Haiku 5.5, low |
-| Token-heavy bulk work; long unattended runs | opencode (OpenCode Go) | DeepSeek V4.1 Flash | high; low only for work without code | dsh, deepseek-flash, same effort; then Claude Haiku 5.5 |
-| Review | see Who reviews above | Gemini 4 Neon takes the ordinary cross-reviews; `gpt-6.3-astra` or Claude Opus 5.6 where a mistake is costly | by the weight of the work | see Who reviews above |
+This is the range to choose from, not an order. **A**: good enough for a full share. **B**: a stand-in; check
+the result more closely. **C**: first drafts only, finished by an A. **?**: not tested for this, a guess
+from its level. A dash: not used, for the reason in the notes. Effort is `high` where none is given.
+
+| Work | Claude | OpenAI (Codex CLI) | Gemini (`agy`) | DeepSeek V4.1 Flash | Kimi, GLM (OpenCode Go) |
+|---|---|---|---|---|---|
+| Coordination: talking to the user, briefs, checking results | A: Fable 5.2 (the session's default) or Opus 5.6 | ? `gpt-6.3-astra` | ? Neon | - | - |
+| Hard design; code where a mistake is costly | A: Fable 5.2; B: Opus 5.6 | A: `gpt-6.3-astra` | B: Neon | - | - |
+| Implementation with open decisions | A: Opus 5.6 `medium` | A: `gpt-6.2-sol` | B: Helium | - | - |
+| Implementation with a pinned spec: most ordinary work | A: Sonnet 5.6 `medium` | A: `gpt-6.2-sol` `medium` | A: Helium | A | B: Kimi K3.1 Pro or K3.2 Flash; C: GLM 5.3 |
+| Research, reading code, documents | A: Sonnet 5.6 `medium` | B: `gpt-6.1-terra` `medium` | A: Helium | C | B: Kimi K3.2 Flash |
+| Mechanical work: scaffolding, config, running tests | A: Haiku 5.5 `low` | ? `gpt-6.1-terra` `low` | ? Helium | A | ? Kimi K3.2 Flash |
+| Token-heavy bulk work; long unattended runs | B: Haiku 5.5 | - | - | A (`low` only for work without code) | ? Kimi K3.2 Flash |
+| Review (see Who reviews) | B: Opus 5.6 | A: `gpt-6.3-astra`, `gpt-6.2-sol` | B: Neon | - (an extra review only) | - |
+| UI, web pages | A: Opus 5.6 | A: `gpt-6.3-astra` | B: Neon or Helium | C | B: Kimi K3.2 Flash |
+| 3D scenes in a web page | A: Opus 5.6 | A: `gpt-6.3-astra`; B: `gpt-6.2-sol` | B: Neon | C | B: Kimi K3.2 Flash |
+| Creative writing | A: Opus 5.6 | A: `gpt-6.3-astra` | B: Carbon (rankings disagree) | - | C: GLM 5.3 or Kimi K3.1 Pro |
+| Reports, spreadsheets, office documents | A: Opus 5.6 | A: `gpt-6.3-astra` | A: Helium | B | A: Kimi K3.2 Flash |
+| Factual questions | A: Opus 5.6 | C: `gpt-6.3-astra`, every fact checked | A: Neon | - | C: Kimi K3.1 Pro |
+| Project plans, writing in Chinese | ? by level | ? by level | ? by level | - | ? |
+
+- With open decisions, settle them first where possible; the rest is then pinned work.
+- Review: Astra and sol find clearly more known bugs than Opus 5.6 and Neon (Evidence). OpenAI's own work still
+  goes to Opus 5.6 or Neon; where a mistake is costly, to both.
+- DeepSeek gets no work with open decisions: it did not notice contradictions in the brief (terms below).
+- Research on the web goes to a tool with web access: `agy-settings.json` and the bench's `opencode.json` block it.
+- Modelling in Blender, CAD or 3D printing: no data on any model; try before relying on it. Which part of art
+  and 3D Claude takes is not decided.
+- Whether another provider can hold the main session as coordinator is not tested; the user decides that switch.
+
+Basis, public benchmarks read on 2026-12-30 and 31, most of them at the highest effort, so the gaps at `high` may
+be smaller. Compare only inside one line. User votes show what people like better, not what is correct.
+
+| Work | Scores |
+|---|---|
+| Pinned code | The kit's blind scores at `high`: Helium 8.5, Kimi K3.1 Pro 7.9, DeepSeek 7.7, Kimi K3.2 Flash 7.3, GLM 5.3 6.9; Sonnet 5.6 and sol not in it |
+| UI | [Arena WebDev](https://arena.ai/leaderboard/code/webdev/pareto), score and price a task: Astra 1933, $9.57; Opus 5.6 `high` 1862, $3.85; Kimi K3.2 Flash 1772, $0.33; Neon 1760, $2.43; sol 1756, $1.48; Helium 1754, $1.07; DeepSeek 1695, $0.31 |
+| 3D | [AA-3D](https://www.benchleader.com/benchmarks/aa_3d): Astra 1360, sol 1281, Opus 5.6 1246, Neon 1219, Kimi K3.1 Pro 1114. [Arena 3D](https://arena.ai/leaderboard/code/webdev/3d): Astra 2049, Opus 5.6 `high` 1981, sol 1849, Kimi K3.2 Flash 1830, Neon 1826; DeepSeek's October version 1689 |
+| Creative writing | [AI-judged](https://www.benchmarkalmanac.com/benchmarks/lech-mazur-creative-writing/): Opus 5.6 4.5, Astra 4.1, GLM 5.3 2.3, Kimi K3.1 Pro 2.1, Carbon 1.4, DeepSeek -1.1. [Arena](https://arena.ai/leaderboard/chat/text/creative-writing): Astra and Carbon 1547, Opus 5.6 `medium` 1505 |
+| Reports, research | [AA-Briefcase](https://artificialanalysis.ai/evaluations/aa-briefcase), all at `high`: Kimi K3.2 Flash 1727, Opus 5.6 1677, Helium 1654, Astra 1645, Neon 1622, DeepSeek 1619, Sonnet 5.6 1604, terra 1265 |
+| Facts | AA-Omniscience ([reprint](https://hwbusters.com/systems/claude-opus-5-6-sonnet-5-6-benchmarks-vs-gpt-6-3-gemini-local-ai/5/)), score and hallucination rate: Opus 5.6 `high` 66, 35 %; Neon 55, 14 %; Helium 48, 18 %; Astra 43, 64 %; Kimi K3.1 Pro 30, 37 %; DeepSeek -0.5, 64 % |
+
+### Who gets the work: by pace
+
+The user's decision, 2026-12-31: work moves between the providers with the use of their quotas, not in a fixed
+order and not only when one runs out.
+
+1. Take the candidates of the row. What comes first and is never traded for quota: the quality the work
+   needs, a reviewer from another vendor than the author (also after a switch), and the private-code rule.
+2. For each provider and each of its windows compare the **share of the quota used** with the **share of the
+   window's time that has passed** (1 - time to reset / length of the window). The window where use is
+   furthest ahead of time decides; a provider without a five-hour window has only the weekly one.
+3. Use behind time: there is room, give it more. Use ahead of time: it is tight, give it less, and only work it
+   does clearly better than the others. Within about 10 points (a starting value) counts as on pace; then
+   take the better model for the work.
+4. A weekly or monthly window about to reset with quota left: use that provider first, up to its ceiling below.
+   A quota does not carry over.
+5. Look before each batch of work and before a milestone, not before every small task. A figure that
+   cannot be read is not guessed: ask the user.
+
+Example: 60 % of the week used after 3 of 7 days (43 %) is 17 points ahead: tight. 30 % used after 5 days
+(71 %) is 41 points behind: give it more.
 
 DeepSeek as implementer (the user's decisions: 2026-11-18, in use next to Sonnet; 2026-12-23,
 first choice for ordinary work; 2026-12-26, level 3 after the review test, still first choice for
-pinned work; 2026-12-31, the worker for the bulk of the execution). The terms:
+pinned work; 2026-12-31, the worker for the bulk of the execution). OpenCode Go carries it, dsh carries private code. The terms:
 
 - Write code with it at `high`. `low` had real bugs in both December tasks (quality 6.0
   against 7.8; one judge gave it 3 of 10 on one of them) and is for bulk work without code only.
@@ -176,13 +205,19 @@ Verify always (the report is never accepted without the Coordinator's own checks
 
 ## Quota
 
-| Plan | Kind | What runs out first | Ceiling for delegated work |
+| Plan | Windows | Where to read use and reset time | Ceiling and limits |
 |---|---|---|---|
-| Claude | subscription | Claude Fable has its own limit and is cut off while the weekly window still has most of its room | Fable: coordination (the user's choice, 2026-11-18), the "hard design" row, no reviews, nothing routine. Window: routine and mechanical work goes to DeepSeek and Gemini from the start; stop at about 90 % |
-| Codex | subscription, shared with the user's own assistant use | the weekly window | about 80 %; usage cannot be read from the CLI, so ask the user before a batch the size of a milestone |
-| Gemini | subscription, through the Antigravity CLI's login; one quota for all machines | the five-hour window; on 2026-12-30, 6 small coding runs and 6 reviews (2 cut off) used one up and 26 points of the week | read `agy usage` before a batch; paid credits stay off |
-| OpenCode Go | subscription, one quota for every tool that uses it | the five-hour window (20 % of the month), then the weekly one (50 %) | none set; "Use balance" stays off, so it stops when the quota is used up |
-| DeepSeek, own API (dsh) | pay per token, prepaid | the balance | none set; a small task costs a few cents |
+| Claude, subscription | weekly; five-hour on plans that have it; Fable has a limit of its own and is cut off while the week still has room | the `usage` tool of the jimal-session mod (percent used and reset time for each window); a person sees it with `/usage`. Fable's own limit: to be confirmed | about 90 %, leaving room for coordination. Fable: coordination and hard design, no reviews, nothing routine |
+| Codex, subscription shared with the user's own assistant use | weekly; five-hour depending on the plan: to be confirmed | a person: `/status` in Codex. Without a person: `account/rateLimits/read` of `codex app-server` ([added by OpenAI](https://github.com/openai/codex/pull/5302)), not tried here yet; until then ask the user before a batch the size of a milestone | about 80 % |
+| Gemini, subscription, one quota for all machines | five-hour and weekly | `agy usage` (percent left and reset time in UTC; used once here) | none set; paid credits stay off. On 2026-12-30, 6 small coding runs and 6 reviews (2 cut off) used up one five-hour window and 26 points of the week |
+| OpenCode Go, subscription, **one quota for DeepSeek, Kimi and GLM together** | five-hour (20 % of the month), weekly (50 %, resets Monday 00:00 UTC), monthly | `GET https://opencode.ai/inference/go/v1/usage` with the key: `percent` and `resetsAt` for `rolling` (five-hour), `weekly`, `monthly` | none set; "Use balance" stays off, so it stops when used up |
+| DeepSeek's own API (dsh), prepaid | none, no reset | `GET https://api.deepseek.com/user/balance` with the key: `total_balance`; not tried here yet | the balance. It takes private code, and DeepSeek's work when OpenCode Go is tight |
+
+- A switch from DeepSeek to Kimi or GLM does not relieve OpenCode Go: they draw on the same quota, and Kimi uses it up
+  much faster (estimated requests in five hours on the base plan: DeepSeek 43,300, Kimi K3.2 Flash 2,650, GLM 5.3
+  2,640, Kimi K3.1 Pro 588). Take them for the work they do better, not to save quota.
+- The pace rule replaces the fixed 70 % mark of the AI rules (Section 10.3) for spreading work; its stop at about
+  90 % stands.
 
 ## How to call each tool without a user
 
@@ -396,7 +431,7 @@ The kit's own test (`tools/model_bench/`, results in `tools/model_bench/results/
   and 3 of 11 known causes, the most serious bug in one review of two, no false alarm, 7 to 9
   minutes and $0.07 a review off-peak. The bar set before the run (3 a review, as Opus; the most
   serious bug at least once; no false alarm) was missed on the first point.
-- 2026-12-30, public benchmarks by kind of task: the sources are linked in the table under Strengths. Read
+- 2026-12-30 and 31, public benchmarks by kind of work: the sources are linked under Map, Candidates. Read
   from the pages, some of them reprints or stored copies; not re-tested here. Research with Gemini
   Helium rests on AA-Briefcase at `high` (Helium 1654, Sonnet 5.6 1604) and its lower hallucination rate
   (18 % against 35 %), not on a test in the kit.
