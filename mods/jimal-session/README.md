@@ -272,6 +272,12 @@ claude plugin install jimal-session --marketplace JimalH/ai-workflow-kit
 - Keep warm no longer turns the other switch off: while it is on, it takes the cache's last minute.
 - The band no longer asks about Claude Code's own idle compaction: the two do not get in each other's way.
 
+## Changes (0.16.1)
+
+- Added [design-plan-review](skills/design-plan-review/SKILL.md) for architecture and
+  planning reviews. It covers reuse, module boundaries, recovery after losing temporary
+  state, and acceptance tests. Other tools can read the same file directly.
+
 ## Changes (0.16.0)
 
 - `set_switch` tool: ask in words to turn a switch on or off, from anywhere. The `usage` tool lists every switch.
