@@ -212,38 +212,36 @@ self-contained sub-project maintains its own `<SUBPROJECT_ROOT>/.memory/CHANGELO
 Give each piece of work to the model that fits it; the Coordinator plans, briefs, and
 verifies, and does not pick the strongest model for everything.
 
-| Work | Model tier |
-|---|---|
-| Hard design; code where a mistake is costly (state machines, stop/kill logic, security guards, parsers that decide success or failure) | Strongest available |
-| Research, reading upstream code, routine implementation, docs that need judgement | Mid tier |
-| Mechanical work: scaffolding, config, changelog and memory updates, running tests and reporting | Smallest |
-| Coordination: talking to the user, briefs, checking results | The main session's default model; when its quota becomes the limit, another candidate of the map, and the user decides the switch |
-| Review | A model from the top two levels of the map, from a different vendor than the Implementer |
-| Token-heavy bulk work; long unattended runs | The cheapest model that passes |
-
-- Which tool, model and reasoning effort fills each tier is not written in this file. It is
-  in `MODEL_MAP.md`, next to this rules file in the kit repository. Models change faster than
+- `MODEL_MAP.md` has a tier list for each kind of work (planning, clear-spec code, hard or
+  high-risk code, review, UI, documents and so on). Find the row and start at its first tier; the pace of the quotas (Section 10.3) decides inside a tier and when to go down one.
+- Judge kind and difficulty separately. Easy work does not go to the strongest models because
+  they are in some first tier: ordinary code with a clear spec has its own row.
+- Hard or high-risk code (state machines, stop/kill logic, concurrency, storage, security, permissions,
+  parsers that decide success or failure) does not go down a tier for quota: another vendor of the
+  same tier, or wait, or ask the user.
+- Coordination stays with the main session's default model; the user decides a switch.
+- Which tool, model and reasoning effort fills each tier is not written in this file, but in
+  the map, next to this rules file in the kit repository. Models change faster than
   rules: the map is edited whenever needed, without a rules version bump. A project may
   record its own mapping in `PROJECT_MEMORY.md`; that one wins.
 - Choose by fit only. No vendor is excluded from a project for being that vendor.
 - What is scarce decides, not the list price. A subscription costs nothing more inside its
-  quota, so subscriptions are used first; a pay-per-token model takes the overflow. Among the
-  models good enough for the work, the pace of each quota decides (Section 10.3). The model whose quota runs out first is kept for the work the
-  map gives it; routine and mechanical work never goes to it.
+  quota, so subscriptions are used first; a pay-per-token model takes the overflow. The
+  model whose quota runs out first is kept for the work the map gives it; routine and
+  mechanical work never goes to it.
 - Reasoning effort: start at the lowest level that passes acceptance (the map gives the
   default per tier). Raise it one level for work where a mistake is costly, or after a
   failure. Higher effort always costs more time and tokens and is not reliably better.
 - Review crosses vendors. A model reviewing work from its own vendor scores it higher than
   an outside reviewer does; a same-vendor review does not count as the independent review.
-- Any model from the top two levels of the map may review any work, as long as it is from another
-  vendor than the author; the levels of the two are not compared. The map names any model it
-  leaves out (for example one too expensive to review with). With no such model available, wait
-  or ask the user.
+- The reviewer comes from the first two tiers of the map's review row and from another vendor
+  than the author, for ordinary work too. The map names any model it leaves out (for example one
+  too expensive to review with). With no such model available, the review waits.
 - The map marks some models "verify always": their report is never accepted without the
   Coordinator's own checks, however confident it reads.
-- Keeping the map current: update it when a model is taken into use or retired, and re-test
-  every one to three months with `tools/model_bench/` in the kit. Public leaderboards give
-  the order of strength; the kit's own test checks that it holds in the tools actually used.
+- Keeping the map current: update it when a model is taken into use or retired, and check it
+  every one to three months against published benchmarks, which decide the tiers. The kit's own
+  test (`tools/model_bench/`) is run only when the user asks for it.
   Every row of the map names its source and date.
 - A stale map (older than about four months, or naming a model that is no longer offered):
   choose by tier from what is available, and tell the user the map needs a refresh.
@@ -466,15 +464,15 @@ A mod changes Claude Code's own interface or behaviour (pane, band above the pro
 - Check the usage windows before and after each subagent that is expensive, before each batch
   of delegated work, and before a milestone starts. The map says where each provider's use and
   reset time can be read. A figure that cannot be read is not guessed.
-- Spread the work by pace, not in a fixed order and not only when a quota runs out. The map
-  lists candidates from several providers for each kind of work. For each provider compare the
-  share of its quota used with the share of the window's time that has passed:
-  - use behind time: there is room, give it more;
-  - use ahead of time: it is tight, give it less, and only work it does clearly better than
-    the others;
+- Better tier first, then pace. Inside a tier, for each provider compare the share of its quota used
+  with the share of the window's time that has passed:
+  - use behind time: there is room, it gets the work;
+  - use clearly ahead of time (the map gives the margin): it is tight, pass it over for new work;
+  - all of the tier tight: go down one tier, where Section 6 allows it;
   - several windows (five-hour, weekly, monthly): the one where use is furthest ahead decides;
   - a weekly or monthly window about to reset with quota left: use that provider first, up to
-    its ceiling.
+    its ceiling;
+  - running work stays where it is; use that cannot be read counts neither as free nor as used up.
 - Never traded for quota: the quality the work needs, a reviewer from another vendor than the
   author (also after a switch), and the rules on where private code may go.
 - A model can have a limit of its own inside the plan's window and run out while the window
