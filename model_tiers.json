@@ -1,120 +1,226 @@
 {
  "schema": 1,
  "checked": "2026-12-31",
- "note": "Source of the tier table in MODEL_MAP.md; edit here, then run tools/model_tiers.py. Readers ignore fields they do not know. id null: exact id not confirmed. low_evidence: placed without a benchmark of that kind of work.",
+ "note": [
+  "Source of the tier table in MODEL_MAP.md: edit here, then run tools/model_tiers.py. Readers ignore fields they do not know.",
+  "models: the key stays when a new version of the family takes over; version and id change and the old id goes into supersedes.",
+  "models: id is what the client is given; ids_by_pool where it differs by pool; id_pattern where the id carries the effort. id_unconfirmed: from a third-party list, not run yet (so is the opencode-go id of deepseek). retired holds a date: a retired model stays listed and is in no tier.",
+  "models: private_code_pools lists the pools that may carry private code, first choice first; without the field there is no limit by pool.",
+  "efforts: levels the vendor documents, or that were seen in published runs, the client or this kit.",
+  "kinds: low_evidence marks a place without a benchmark of that kind of work; last_in_tier is taken only when the rest of the tier is tight; otherwise a tier has no order.",
+  "quota: percent and percentage points; pause and resume are starting values, not tested. A ceiling of null means none is set."
+ ],
+ "order_in_tier": false,
  "models": {
   "fable": {
    "name": "Claude Fable 5.2",
+   "family": "claude-fable",
+   "version": "5.2",
    "id": "claude-fable-5-2",
+   "supersedes": [],
    "vendor": "anthropic",
    "quota_pools": ["claude"],
    "effort": "high",
-   "may_review": false
+   "efforts": ["low", "medium", "high", "xhigh", "max"],
+   "may_review": false,
+   "added": "2026-12-31",
+   "retired": null
   },
   "opus": {
    "name": "Claude Opus 5.6",
+   "family": "claude-opus",
+   "version": "5.6",
    "id": "claude-opus-5-6",
+   "supersedes": ["claude-opus-5-5"],
    "vendor": "anthropic",
    "quota_pools": ["claude"],
    "effort": "high",
-   "may_review": true
+   "efforts": ["low", "medium", "high", "xhigh", "max"],
+   "may_review": true,
+   "added": "2026-12-31",
+   "retired": null
   },
   "sonnet": {
    "name": "Claude Sonnet 5.6",
+   "family": "claude-sonnet",
+   "version": "5.6",
    "id": "claude-sonnet-5-6",
+   "supersedes": ["claude-sonnet-5-5"],
    "vendor": "anthropic",
    "quota_pools": ["claude"],
    "effort": "medium",
-   "may_review": false
+   "efforts": ["low", "medium", "high", "xhigh", "max"],
+   "may_review": false,
+   "added": "2026-12-31",
+   "retired": null
   },
   "haiku": {
    "name": "Claude Haiku 5.5",
+   "family": "claude-haiku",
+   "version": "5.5",
    "id": "claude-haiku-5-5",
+   "supersedes": [],
    "vendor": "anthropic",
    "quota_pools": ["claude"],
    "effort": "low",
-   "may_review": false
+   "efforts": ["low", "medium", "high", "xhigh", "max"],
+   "may_review": false,
+   "added": "2026-12-31",
+   "retired": null
   },
   "astra": {
    "name": "GPT-6.3 Astra",
+   "family": "gpt-astra",
+   "version": "6.3",
    "id": "gpt-6.3-astra",
+   "supersedes": ["gpt-6.2-astra"],
    "vendor": "openai",
    "quota_pools": ["codex"],
    "effort": "high",
-   "may_review": true
+   "efforts": ["low", "medium", "high", "xhigh", "max"],
+   "may_review": true,
+   "added": "2026-12-31",
+   "retired": null
   },
   "sol": {
    "name": "GPT-6.2 Sol",
+   "family": "gpt-sol",
+   "version": "6.2",
    "id": "gpt-6.2-sol",
+   "supersedes": ["gpt-6.1-sol"],
    "vendor": "openai",
    "quota_pools": ["codex"],
    "effort": "high",
-   "may_review": true
+   "efforts": ["low", "medium", "high", "xhigh", "max"],
+   "may_review": true,
+   "added": "2026-12-31",
+   "retired": null
   },
   "terra": {
    "name": "GPT-6.1 Terra",
+   "family": "gpt-terra",
+   "version": "6.1",
    "id": "gpt-6.1-terra",
+   "supersedes": [],
    "vendor": "openai",
    "quota_pools": ["codex"],
    "effort": "high",
-   "may_review": true
+   "efforts": ["low", "medium", "high", "xhigh", "max"],
+   "may_review": true,
+   "added": "2026-12-31",
+   "retired": null
   },
   "neon": {
    "name": "Gemini 4 Neon",
+   "family": "gemini-neon",
+   "version": "4",
    "id": "gemini-4-neon-high",
+   "id_pattern": "gemini-4-neon-{effort}",
+   "supersedes": [],
    "vendor": "google",
    "quota_pools": ["gemini"],
    "effort": "high",
-   "may_review": true
+   "efforts": ["low", "medium", "high", "xhigh"],
+   "may_review": true,
+   "added": "2026-12-31",
+   "retired": null
   },
   "helium": {
    "name": "Gemini Helium",
+   "family": "gemini-helium",
+   "version": null,
    "id": "gemini-helium-high",
+   "id_pattern": "gemini-helium-{effort}",
+   "supersedes": [],
    "vendor": "google",
    "quota_pools": ["gemini"],
    "effort": "high",
-   "may_review": false
+   "efforts": ["low", "medium", "high", "xhigh"],
+   "may_review": false,
+   "added": "2026-12-31",
+   "retired": null
   },
   "carbon": {
    "name": "Gemini 4 Carbon",
+   "family": "gemini-carbon",
+   "version": "4",
    "id": "gemini-4-carbon-high",
+   "id_pattern": "gemini-4-carbon-{effort}",
+   "supersedes": [],
    "vendor": "google",
    "quota_pools": ["gemini"],
    "effort": "high",
-   "may_review": false
+   "efforts": ["low", "medium", "high"],
+   "may_review": false,
+   "added": "2026-12-31",
+   "retired": null
   },
   "deepseek": {
    "name": "DeepSeek V4.1 Flash",
+   "family": "deepseek-flash",
+   "version": "4.1",
    "id": "deepseek-flash",
+   "ids_by_pool": {
+    "opencode-go": "deepseek-v4.1-flash",
+    "deepseek-api": "deepseek-flash"
+   },
+   "supersedes": [],
    "vendor": "deepseek",
    "quota_pools": ["opencode-go", "deepseek-api"],
+   "private_code_pools": ["opencode-go", "deepseek-api"],
    "effort": "high",
+   "efforts": ["off", "low", "high", "max"],
    "may_review": false,
-   "private_code_pool": "deepseek-api"
+   "added": "2026-12-31",
+   "retired": null
   },
   "kimi-pro": {
    "name": "Kimi K3.1 Pro",
-   "id": null,
+   "family": "kimi-pro",
+   "version": "3.1",
+   "id": "kimi-k3.1-pro",
+   "id_unconfirmed": true,
+   "supersedes": [],
    "vendor": "moonshot",
    "quota_pools": ["opencode-go"],
+   "private_code_pools": ["opencode-go"],
    "effort": "high",
-   "may_review": false
+   "efforts": ["low", "high", "max"],
+   "may_review": false,
+   "added": "2026-12-31",
+   "retired": null
   },
   "kimi-flash": {
    "name": "Kimi K3.2 Flash",
-   "id": null,
+   "family": "kimi-flash",
+   "version": "3.2",
+   "id": "kimi-k3.2-flash",
+   "id_unconfirmed": true,
+   "supersedes": [],
    "vendor": "moonshot",
    "quota_pools": ["opencode-go"],
+   "private_code_pools": ["opencode-go"],
    "effort": "high",
-   "may_review": false
+   "efforts": ["low", "medium", "high", "xhigh", "max"],
+   "may_review": false,
+   "added": "2026-12-31",
+   "retired": null
   },
   "glm": {
    "name": "GLM 5.3",
-   "id": null,
+   "family": "glm",
+   "version": "5.3",
+   "id": "glm-5.3",
+   "id_unconfirmed": true,
+   "supersedes": [],
    "vendor": "zhipu",
    "quota_pools": ["opencode-go"],
+   "private_code_pools": ["opencode-go"],
    "effort": "high",
-   "may_review": false
+   "efforts": ["low", "high", "max"],
+   "may_review": false,
+   "added": "2026-12-31",
+   "retired": null
   }
  },
  "kinds": [
@@ -183,7 +289,7 @@
     "1": [
      {"model": "astra"},
      {"model": "opus"},
-     {"model": "fable"}
+     {"model": "fable", "last_in_tier": true}
     ],
     "2": [
      {"model": "neon"},
@@ -207,7 +313,7 @@
      {"model": "sonnet"}
     ],
     "2": [
-     {"model": "fable"},
+     {"model": "fable", "last_in_tier": true},
      {"model": "neon"},
      {"model": "sol"},
      {"model": "terra"}
@@ -267,7 +373,7 @@
      {"model": "opus"}
     ],
     "2": [
-     {"model": "fable"},
+     {"model": "fable", "last_in_tier": true},
      {"model": "kimi-flash"},
      {"model": "neon"},
      {"model": "sol"},
@@ -309,7 +415,7 @@
     "1": [
      {"model": "opus"},
      {"model": "astra"},
-     {"model": "fable"}
+     {"model": "fable", "last_in_tier": true}
     ],
     "2": [
      {"model": "sonnet"},
@@ -355,7 +461,7 @@
     ],
     "2": [
      {"model": "sonnet"},
-     {"model": "fable"}
+     {"model": "fable", "last_in_tier": true}
     ],
     "3": [
      {"model": "carbon"},
@@ -367,6 +473,34 @@
    "note": "No data for Chinese. On Carbon the two rankings disagree"
   }
  ],
+ "quota": {
+  "pause_ahead_points": 10,
+  "resume_within_points": 5,
+  "window_that_decides": "furthest_ahead",
+  "lowest_tier": {
+   "code-hard": 1,
+   "review": 2
+  },
+  "review_by_other_vendor": true,
+  "pools": {
+   "claude": {
+    "ceiling_percent": 90
+   },
+   "codex": {
+    "ceiling_percent": 80
+   },
+   "gemini": {
+    "ceiling_percent": null
+   },
+   "opencode-go": {
+    "ceiling_percent": null
+   },
+   "deepseek-api": {
+    "ceiling_percent": null,
+    "prepaid": true
+   }
+  }
+ },
  "evidence": {
   "arena-agent": {
    "name": "Arena agent board, net lift %, week of 2026-12-21",
