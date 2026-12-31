@@ -1,0 +1,11 @@
+{
+  "spec-code": {"zh": "按明确规格写代码", "en": "New code from an exact spec", "map_row": "Implementation with a pinned spec: most ordinary work"},
+  "hard-code": {"zh": "高难度、出错代价大的代码", "en": "Large or costly-if-wrong code: many interacting rules, state, speed limits", "map_row": "Hard design; code where a mistake is costly"},
+  "open-build": {"zh": "需求没写全，要自己拿主意的开发", "en": "A build where the brief leaves decisions open", "map_row": "Implementation with open decisions"},
+  "existing-code": {"zh": "在已有项目里改功能、修 bug", "en": "A change or a bug fix inside an existing project", "map_row": "Implementation with a pinned spec: most ordinary work"},
+  "review": {"zh": "审查代码或文稿，找出问题", "en": "Finding known problems in someone's work", "map_row": "Review (see Who reviews)"},
+  "data-analysis": {"zh": "数据分析、科研计算", "en": "Data analysis and scientific computing", "map_row": "Research, reading code, documents"},
+  "ui": {"zh": "界面、网页、图表", "en": "User interface, web pages, charts", "map_row": "UI, web pages"},
+  "writing": {"zh": "报告、论文、文档写作", "en": "Reports, papers and documents", "map_row": "Reports, spreadsheets, office documents"},
+  "design": {"zh": "方案设计、项目计划", "en": "Software design and project plans", "map_row": "Project plans, writing in Chinese"}
+}

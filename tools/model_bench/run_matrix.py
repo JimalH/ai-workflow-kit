@@ -123,8 +123,7 @@ def main():
             rec["out"] = os.path.join(os.path.dirname(os.path.abspath(src)), os.path.basename(rec["out"].replace("\\", "/")))
         else:
             d = tmp("draft-" + who)
-            os.makedirs(d, exist_ok=True)
-            shutil.copy(os.path.join(KIT, "tasks", a.task, "TASK.md"), d)
+            collect.lay_out(a.task, d)
             rec = stage("draft-" + who, who, a.effort, TASK_PROMPT, d, stages, patches)
             if not os.path.isdir(dst):
                 copy(d, dst)

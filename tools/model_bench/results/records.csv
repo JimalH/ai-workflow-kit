@@ -1,0 +1,100 @@
+batch,task,area,model,effort,tool,way,check_passed,check_total,seconds,tokens_k,cost_usd,quality,scores,note
+2026-12-30,cron,spec-code,claude-fable-5-2,high,claude,solo,80,80,180,401,1.99,9.74,claude-fable-5-2=10; deepseek-v4.1-flash=9.37; gemini-4-neon=10; gpt-6.3-astra=10; kimi-k3.1-pro=9.9,
+2026-12-30,cron,spec-code,claude-opus-5-6,high,claude,solo,80,80,72,240,0.76,8.95,claude-fable-5-2=9; deepseek-v4.1-flash=9.17; gemini-4-neon=9; gpt-6.3-astra=9.4; kimi-k3.1-pro=9.2,
+2026-12-30,cron,spec-code,claude-opus-5-6,low,claude,solo,80,80,52,348,0.71,8.36,claude-fable-5-2=9; deepseek-v4.1-flash=8.8; gemini-4-neon=8; gpt-6.3-astra=9.2; kimi-k3.1-pro=8.9,
+2026-12-30,cron,spec-code,gpt-6.3-astra,high,codex,solo,80,80,132,229,0.43,7.86,claude-fable-5-2=7; deepseek-v4.1-flash=8.6; gemini-4-neon=8; gpt-6.3-astra=9.8; kimi-k3.1-pro=9.3,
+2026-12-30,cron,spec-code,claude-fable-5-2,low,claude,solo,80,80,81,228,1.35,7.69,claude-fable-5-2=8; deepseek-v4.1-flash=8.77; gemini-4-neon=7.33; gpt-6.3-astra=8.5; kimi-k3.1-pro=8.7,
+2026-12-30,cron,spec-code,claude-opus-5-5,high,claude,solo,80,80,217,630,0.89,7.93,claude-fable-5-2=7; deepseek-v4.1-flash=8.1; gemini-4-neon=7.33; gpt-6.3-astra=9; kimi-k3.1-pro=8.7,
+2026-12-30,cron,spec-code,gemini-helium,high,agy,solo,80,80,,,,8.24,claude-fable-5-2=8; deepseek-v4.1-flash=8.8; gemini-4-neon=9; gpt-6.3-astra=8.7; kimi-k3.1-pro=8.9,"time, tokens and cost known for both tasks together only: 2026-12-30-gemini.md"
+2026-12-30,cron,spec-code,gpt-6.3-astra,low,codex,solo,80,80,68,113,0.26,7.86,claude-fable-5-2=7; deepseek-v4.1-flash=8.4; gemini-4-neon=8; gpt-6.3-astra=9.7; kimi-k3.1-pro=9.4,
+2026-12-30,cron,spec-code,gemini-4-neon,high,agy,solo,80,80,,,,8.44,claude-fable-5-2=8; deepseek-v4.1-flash=9.07; gemini-4-neon=9; gpt-6.3-astra=9.1; kimi-k3.1-pro=9.2,"time, tokens and cost known for both tasks together only: 2026-12-30-gemini.md"
+2026-12-30,cron,spec-code,kimi-k3.1-pro,high,opencode,solo,80,80,260,254,0.20,7.5,claude-fable-5-2=7; deepseek-v4.1-flash=8.27; gemini-4-neon=7; gpt-6.3-astra=8.5; kimi-k3.1-pro=8.3,
+2026-12-30,cron,spec-code,deepseek-v4.1-flash,high,opencode,solo,80,80,116,263,0.015,7.91,claude-fable-5-2=7; deepseek-v4.1-flash=8.8; gemini-4-neon=8; gpt-6.3-astra=8.7; kimi-k3.1-pro=8.8,
+2026-12-30,cron,spec-code,gemini-4-carbon,high,agy,solo,80,80,,,,8.39,claude-fable-5-2=8; deepseek-v4.1-flash=8.93; gemini-4-neon=9; gpt-6.3-astra=9; kimi-k3.1-pro=9.2,"time, tokens and cost known for both tasks together only: 2026-12-30-gemini.md"
+2026-12-30,cron,spec-code,kimi-k3.2-flash,high,opencode,solo,80,80,128,113,,6.5,claude-fable-5-2=6; deepseek-v4.1-flash=8.13; gemini-4-neon=6; gpt-6.3-astra=7.5; kimi-k3.1-pro=7.9,
+2026-12-30,cron,spec-code,kimi-k3.1-pro,low,opencode,solo,80,80,129,151,0.10,6.4,claude-fable-5-2=6; deepseek-v4.1-flash=8.03; gemini-4-neon=6; gpt-6.3-astra=7.2; kimi-k3.1-pro=7.7,
+2026-12-30,cron,spec-code,glm-5.3,high,opencode,solo,80,80,458,364,0.30,7.85,claude-fable-5-2=8; deepseek-v4.1-flash=9.07; gemini-4-neon=7; gpt-6.3-astra=8.6; kimi-k3.1-pro=8.9,
+2026-12-30,cron,spec-code,deepseek-v4.1-flash,low,opencode,solo,80,80,125,142,0.007,4.22,claude-fable-5-2=4; deepseek-v4.1-flash=6.17; gemini-4-neon=3.67; gpt-6.3-astra=5; kimi-k3.1-pro=7.2,
+2026-12-30,cron,spec-code,claude-opus-5-5,low,claude,solo,80,80,39,146,0.21,5.06,claude-fable-5-2=5; deepseek-v4.1-flash=6.57; gemini-4-neon=4.67; gpt-6.3-astra=5.8; kimi-k3.1-pro=6.1,
+2026-12-30,cron,spec-code,glm-5.3-flash,low,opencode,solo,80,80,243,366,0.019,5.18,claude-fable-5-2=5; deepseek-v4.1-flash=7.73; gemini-4-neon=4.67; gpt-6.3-astra=5.9; kimi-k3.1-pro=7,
+2026-12-30,cron,spec-code,glm-5.3-flash,high,opencode,solo,80,80,332,325,0.023,5.9,claude-fable-5-2=6; deepseek-v4.1-flash=8.23; gemini-4-neon=5.33; gpt-6.3-astra=6.4; kimi-k3.1-pro=7.4,
+2026-12-30,cron,spec-code,kimi-k3.2-flash,low,opencode,solo,80,80,36,109,,3.5,claude-fable-5-2=3; deepseek-v4.1-flash=5.87; gemini-4-neon=3.67; gpt-6.3-astra=3.8; kimi-k3.1-pro=6.6,
+2026-12-30,cron,spec-code,glm-5.3,low,opencode,solo,79,80,103,138,0.073,2.34,claude-fable-5-2=2; deepseek-v4.1-flash=5.47; gemini-4-neon=2; gpt-6.3-astra=3; kimi-k3.1-pro=5.5,
+2026-12-30,semrange,spec-code,claude-fable-5-2,high,claude,solo,188,188,289,538,2.19,9.22,claude-fable-5-2=10; deepseek-v4.1-flash=9.33; gemini-4-neon=9.67; gpt-6.3-astra=9.5; kimi-k3.1-pro=9.6,
+2026-12-30,semrange,spec-code,claude-opus-5-6,high,claude,solo,188,188,118,388,0.99,8.42,claude-fable-5-2=8; deepseek-v4.1-flash=8.57; gemini-4-neon=8; gpt-6.3-astra=9.5; kimi-k3.1-pro=9.4,
+2026-12-30,semrange,spec-code,claude-opus-5-6,low,claude,solo,188,188,87,300,0.85,8.89,claude-fable-5-2=7; deepseek-v4.1-flash=9.03; gemini-4-neon=8.67; gpt-6.3-astra=9.8; kimi-k3.1-pro=9.2,
+2026-12-30,semrange,spec-code,gpt-6.3-astra,high,codex,solo,188,188,174,277,0.55,8.28,claude-fable-5-2=8; deepseek-v4.1-flash=8.57; gemini-4-neon=8; gpt-6.3-astra=10; kimi-k3.1-pro=9.1,
+2026-12-30,semrange,spec-code,claude-fable-5-2,low,claude,solo,188,188,121,244,1.13,8.8,claude-fable-5-2=9; deepseek-v4.1-flash=9.1; gemini-4-neon=9; gpt-6.3-astra=9.3; kimi-k3.1-pro=9.5,
+2026-12-30,semrange,spec-code,claude-opus-5-5,high,claude,solo,188,188,195,559,0.94,9.17,claude-fable-5-2=9; deepseek-v4.1-flash=9.57; gemini-4-neon=9.67; gpt-6.3-astra=9.4; kimi-k3.1-pro=9.8,
+2026-12-30,semrange,spec-code,gemini-helium,high,agy,solo,188,188,,,,8.77,claude-fable-5-2=8; deepseek-v4.1-flash=9.17; gemini-4-neon=10; gpt-6.3-astra=9.4; kimi-k3.1-pro=9.7,"time, tokens and cost known for both tasks together only: 2026-12-30-gemini.md"
+2026-12-30,semrange,spec-code,gpt-6.3-astra,low,codex,solo,188,188,91,161,0.33,7.09,claude-fable-5-2=7; deepseek-v4.1-flash=8.3; gemini-4-neon=6.67; gpt-6.3-astra=9; kimi-k3.1-pro=9,
+2026-12-30,semrange,spec-code,gemini-4-neon,high,agy,solo,188,188,,,,7.32,claude-fable-5-2=7; deepseek-v4.1-flash=7.8; gemini-4-neon=7.67; gpt-6.3-astra=7.5; kimi-k3.1-pro=7.8,"time, tokens and cost known for both tasks together only: 2026-12-30-gemini.md"
+2026-12-30,semrange,spec-code,kimi-k3.1-pro,high,opencode,solo,188,188,347,339,0.35,8.27,claude-fable-5-2=7; deepseek-v4.1-flash=9.1; gemini-4-neon=9; gpt-6.3-astra=8.8; kimi-k3.1-pro=9.3,
+2026-12-30,semrange,spec-code,deepseek-v4.1-flash,high,opencode,solo,188,188,502,954,0.042,7.41,claude-fable-5-2=7; deepseek-v4.1-flash=8; gemini-4-neon=7.33; gpt-6.3-astra=7.9; kimi-k3.1-pro=8.7,
+2026-12-30,semrange,spec-code,gemini-4-carbon,high,agy,solo,188,188,,,,6.73,claude-fable-5-2=6; deepseek-v4.1-flash=6.8; gemini-4-neon=7.67; gpt-6.3-astra=7.3; kimi-k3.1-pro=7.8,"time, tokens and cost known for both tasks together only: 2026-12-30-gemini.md"
+2026-12-30,semrange,spec-code,kimi-k3.2-flash,high,opencode,solo,188,188,237,582,,8.19,claude-fable-5-2=7; deepseek-v4.1-flash=8.93; gemini-4-neon=8.67; gpt-6.3-astra=8.9; kimi-k3.1-pro=9.2,
+2026-12-30,semrange,spec-code,kimi-k3.1-pro,low,opencode,solo,188,188,484,473,0.29,7.69,claude-fable-5-2=7; deepseek-v4.1-flash=8.53; gemini-4-neon=7.67; gpt-6.3-astra=8.4; kimi-k3.1-pro=9,
+2026-12-30,semrange,spec-code,glm-5.3,high,opencode,solo,188,188,451,1011,0.52,5.91,claude-fable-5-2=5; deepseek-v4.1-flash=7; gemini-4-neon=6.33; gpt-6.3-astra=6.4; kimi-k3.1-pro=7.7,
+2026-12-30,semrange,spec-code,deepseek-v4.1-flash,low,opencode,solo,188,188,305,280,0.022,6.63,claude-fable-5-2=6; deepseek-v4.1-flash=7.47; gemini-4-neon=7; gpt-6.3-astra=6.9; kimi-k3.1-pro=7.4,
+2026-12-30,semrange,spec-code,claude-opus-5-5,low,claude,solo,188,188,109,225,0.51,5.68,claude-fable-5-2=5; deepseek-v4.1-flash=6.9; gemini-4-neon=6; gpt-6.3-astra=6; kimi-k3.1-pro=6.8,
+2026-12-30,semrange,spec-code,glm-5.3-flash,low,opencode,solo,188,188,814,971,0.051,3.73,claude-fable-5-2=3; deepseek-v4.1-flash=6.47; gemini-4-neon=3.67; gpt-6.3-astra=4.5; kimi-k3.1-pro=6.1,
+2026-12-30,semrange,spec-code,glm-5.3-flash,high,opencode,solo,188,188,731,943,0.060,3.18,claude-fable-5-2=3; deepseek-v4.1-flash=5.33; gemini-4-neon=3.67; gpt-6.3-astra=2.9; kimi-k3.1-pro=5.9,
+2026-12-30,semrange,spec-code,kimi-k3.2-flash,low,opencode,solo,188,188,84,193,,3.15,claude-fable-5-2=2; deepseek-v4.1-flash=5.07; gemini-4-neon=3.33; gpt-6.3-astra=4.1; kimi-k3.1-pro=5.5,
+2026-12-30,semrange,spec-code,glm-5.3,low,opencode,solo,188,188,475,531,0.26,3.42,claude-fable-5-2=3; deepseek-v4.1-flash=6.3; gemini-4-neon=3.67; gpt-6.3-astra=3.6; kimi-k3.1-pro=6.2,
+2026-12-12,sheet,hard-code,claude-fable-5-2,high,claude,solo,221,221,1513,3840,8.91,,claude-fable-5-2=4; gpt-6.3-astra=6,"each judge is of the vendor of half the lines, so no combined score"
+2026-12-12,sheet,hard-code,claude-fable-5-2,high,claude,"review by claude-fable-5-2, then fix",221,221,3673,8870,20.76,,claude-fable-5-2=5.5; gpt-6.3-astra=7,"each judge is of the vendor of half the lines, so no combined score"
+2026-12-12,sheet,hard-code,claude-fable-5-2,high,claude,"review by gpt-6.3-astra, then fix",221,221,3530,12070,20.96,,claude-fable-5-2=6; gpt-6.3-astra=8,"each judge is of the vendor of half the lines, so no combined score"
+2026-12-12,sheet,hard-code,gpt-6.3-astra,high,codex,solo,221,221,525,1230,1.38,,claude-fable-5-2=6.5; gpt-6.3-astra=6,"each judge is of the vendor of half the lines, so no combined score"
+2026-12-12,sheet,hard-code,gpt-6.3-astra,high,codex,"review by gpt-6.3-astra, then fix",221,221,1135,3220,3.36,,claude-fable-5-2=7.5; gpt-6.3-astra=9,"each judge is of the vendor of half the lines, so no combined score"
+2026-12-12,sheet,hard-code,gpt-6.3-astra,high,codex,"review by claude-fable-5-2, then fix",221,221,2569,5250,8.22,,claude-fable-5-2=8; gpt-6.3-astra=8,"each judge is of the vendor of half the lines, so no combined score"
+2026-12-25,sheet,hard-code,gpt-6.3-astra,high,codex,solo,221,221,,,1.38,,claude-opus-5-6=5; gpt-6.3-astra=6.5,"two judges, before the rule of three; no combined score"
+2026-12-25,sheet,hard-code,gpt-6.3-astra,high,codex,"review by deepseek-v4.1-flash, then fix",221,221,,,2.65,,claude-opus-5-6=6; gpt-6.3-astra=8.1,"two judges, before the rule of three; no combined score"
+2026-12-25,sheet,hard-code,gpt-6.3-astra,high,codex,"review by claude-opus-5-6, then fix",221,221,,,4.01,,claude-opus-5-6=7; gpt-6.3-astra=8.3,"two judges, before the rule of three; no combined score"
+2026-12-25,sheet,hard-code,gpt-6.3-astra,high,codex,"review by gpt-6.3-astra, then fix",221,221,,,3.68,,claude-opus-5-6=7; gpt-6.3-astra=9.2,"two judges, before the rule of three; no combined score"
+2026-12-25,sheet,hard-code,claude-opus-5-6,high,claude,solo,221,221,,,2.47,,claude-opus-5-6=9; gpt-6.3-astra=8.2,"two judges, before the rule of three; no combined score"
+2026-12-25,sheet,hard-code,claude-opus-5-6,high,claude,"review by deepseek-v4.1-flash, then fix",221,221,,,6.32,,claude-opus-5-6=8; gpt-6.3-astra=8.5,"two judges, before the rule of three; no combined score"
+2026-12-25,sheet,hard-code,claude-opus-5-6,high,claude,"review by claude-opus-5-6, then fix",221,221,,,7.69,,claude-opus-5-6=8; gpt-6.3-astra=8.9,"two judges, before the rule of three; no combined score"
+2026-12-25,sheet,hard-code,claude-opus-5-6,high,claude,"review by gpt-6.3-astra, then fix",221,221,,,6.29,,claude-opus-5-6=6; gpt-6.3-astra=9.5,"two judges, before the rule of three; no combined score"
+2026-12-25,sheet,hard-code,deepseek-v4.1-flash,high,dsh,solo,221,221,,,0.19,,claude-opus-5-6=2; gpt-6.3-astra=4.3,"two judges, before the rule of three; no combined score"
+2026-12-25,sheet,hard-code,deepseek-v4.1-flash,high,dsh,"review by deepseek-v4.1-flash, then fix",221,221,,,0.44,,claude-opus-5-6=3; gpt-6.3-astra=5.1,"two judges, before the rule of three; no combined score"
+2026-12-25,sheet,hard-code,deepseek-v4.1-flash,high,dsh,"review by claude-opus-5-6, then fix",221,221,,,1.41,,claude-opus-5-6=4; gpt-6.3-astra=6.2,"two judges, before the rule of three; no combined score"
+2026-12-25,sheet,hard-code,deepseek-v4.1-flash,high,dsh,"review by gpt-6.3-astra, then fix",221,221,,,1.38,,claude-opus-5-6=3; gpt-6.3-astra=5.7,"two judges, before the rule of three; no combined score"
+2026-12-25,sheet-review-astra,review,gpt-6.3-astra,high,codex,solo,5,7,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-astra,review,gpt-6.3-astra,high,codex,solo,6,7,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-astra,review,claude-opus-5-6,high,claude,solo,3,7,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-astra,review,claude-opus-5-6,high,claude,solo,4,7,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-astra,review,deepseek-v4.1-flash,high,dsh,solo,2,7,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-astra,review,deepseek-v4.1-flash,high,dsh,solo,1,7,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-astra,review,claude-fable-5-2,high,claude,solo,2,7,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-astra,review,claude-fable-5-2,high,claude,solo,3,7,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-30,sheet-review-astra,review,gemini-4-neon,high,agy,solo,5,7,,,,,,known causes found; 2026-12-30-gemini.md
+2026-12-30,sheet-review-astra,review,gemini-4-neon,high,agy,solo,5,7,,,,,,known causes found; 2026-12-30-gemini.md
+2026-12-30,sheet-review-astra,review,gemini-4-carbon,high,agy,solo,3,7,,,,,,known causes found; 2026-12-30-gemini.md
+2026-12-30,sheet-review-astra,review,gemini-helium,high,agy,solo,2,7,,,,,,known causes found; 2026-12-30-gemini.md
+2026-12-25,sheet-review-fable,review,gpt-6.3-astra,high,codex,solo,9,11,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-fable,review,gpt-6.3-astra,high,codex,solo,7,11,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-fable,review,claude-opus-5-6,high,claude,solo,3,11,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-fable,review,claude-opus-5-6,high,claude,solo,3,11,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-fable,review,claude-fable-5-2,high,claude,solo,3,11,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-fable,review,gpt-6.2-sol,high,codex,solo,7,11,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-fable,review,gpt-6.2-sol,high,codex,solo,6,11,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-fable,review,deepseek-v4.1-flash,high,dsh,solo,2,11,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-fable,review,deepseek-v4.1-flash,high,dsh,solo,3,11,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-30,sheet-review-fable,review,gemini-4-neon,high,agy,solo,4,11,,,,,,known causes found; 2026-12-30-gemini.md
+2026-12-30,sheet-review-fable,review,gemini-4-neon,high,agy,solo,2,11,,,,,,known causes found; 2026-12-30-gemini.md
+2026-12-30,sheet-review-fable,review,gemini-4-carbon,high,agy,solo,3,11,,,,,,known causes found; 2026-12-30-gemini.md
+2026-12-30,sheet-review-fable,review,gemini-helium,high,agy,solo,2,11,,,,,,known causes found; 2026-12-30-gemini.md
+2026-12-25,sheet-review-opus,review,gpt-6.3-astra,high,codex,solo,5,6,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-opus,review,gpt-6.3-astra,high,codex,solo,5,6,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-opus,review,claude-opus-5-6,high,claude,solo,2,6,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-opus,review,claude-opus-5-6,high,claude,solo,2,6,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-opus,review,deepseek-v4.1-flash,high,dsh,solo,2,6,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-opus,review,deepseek-v4.1-flash,high,dsh,solo,1,6,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-opus,review,gpt-6.2-sol,high,codex,solo,3,6,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-opus,review,gpt-6.2-sol,high,codex,solo,3,6,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-deepseek,review,gpt-6.3-astra,high,codex,solo,7,7,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-deepseek,review,gpt-6.3-astra,high,codex,solo,7,7,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-deepseek,review,claude-opus-5-6,high,claude,solo,2,7,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-deepseek,review,claude-opus-5-6,high,claude,solo,3,7,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-deepseek,review,deepseek-v4.1-flash,high,dsh,solo,2,7,,,,,,known causes found; 2026-12-25-review-matrix.md
+2026-12-25,sheet-review-deepseek,review,deepseek-v4.1-flash,high,dsh,solo,3,7,,,,,,known causes found; 2026-12-25-review-matrix.md

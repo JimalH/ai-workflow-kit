@@ -471,6 +471,6 @@ part of `tools/model_bench/`):
 1. A model is taken into use or retired, or the re-test date has passed. A newer version of a
    model already in the map is used at once; these steps follow when there is time.
 2. Check the leaderboards above for the new model and effort level; note score and date.
-3. Run `tools/model_bench/` for the models in the map (its README has the steps) and add the
-   results file. Quality comes from judges of the three big vendors, set as under Levels.
+3. Run `tools/model_bench/` for the models in the map (its README has the steps), add the
+   results file and the records. `tools/model_bench/results/SUMMARY.md` has the results by ability area. Quality comes from judges of the three big vendors, set as under Levels.
 4. Update the rows, the prices, "Last updated" and "Next re-test due"; commit.

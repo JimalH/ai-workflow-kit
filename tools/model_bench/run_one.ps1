@@ -5,20 +5,26 @@ param(
   [Parameter(Mandatory)] [ValidateSet('claude','codex','dsh','opencode')] [string]$Tool,
   [Parameter(Mandatory)] [string]$Model,
   [Parameter(Mandatory)] [string]$Effort,                                 # the tool's own level name
-  [string]$Task = 'cron',                                                 # a folder under tasks/
+  [string]$Task = 'cron',                                                 # a folder under tasks/, here or in $env:MODEL_BENCH_PRIVATE
   [string]$Round = 'round1',
   [string]$Work = (Join-Path $PSScriptRoot 'work'),                       # not committed
   [string]$CondaEnv = 'model-bench',                                      # one env for every run
+  [string]$Way = '',                                                     # how it worked, when not just the prompt below, e.g. 'plan first'
   [string]$Prompt = 'Read TASK.md in the current directory and complete the task it describes.'
 )
 $ErrorActionPreference = 'Stop'
 $runDir = Join-Path $Work "$Round\runs\$Name"
 $logs = Join-Path $Work "$Round\logs"
 $patches = Join-Path $Work 'patches'
-$taskMd = Join-Path $PSScriptRoot "tasks\$Task\TASK.md"
-if (-not (Test-Path $taskMd)) { throw "no task '$Task' (expected $taskMd)" }
+$roots = @($PSScriptRoot, $env:MODEL_BENCH_PRIVATE) | Where-Object { $_ }
+$taskDir = $roots | ForEach-Object { Join-Path $_ "tasks\$Task" } | Where-Object { Test-Path (Join-Path $_ 'TASK.md') } | Select-Object -First 1
+if (-not $taskDir) { throw "no task '$Task' under tasks\ in: $($roots -join ', ')" }
+$private = (Get-Content (Join-Path $taskDir 'task.json') -Raw -Encoding utf8 | ConvertFrom-Json).private
+if ($private -and $Tool -eq 'opencode') { throw "task '$Task' is private: no relay (MODEL_MAP.md, Levels)" }
 New-Item -ItemType Directory -Force $runDir, $logs, $patches | Out-Null
-Copy-Item $taskMd $runDir -Force
+$given = Join-Path $taskDir 'input'
+if (Test-Path $given) { Copy-Item (Join-Path $given '*') $runDir -Recurse -Force }
+Copy-Item (Join-Path $taskDir 'TASK.md') $runDir -Force
 
 # Put the shared conda env first on PATH, so `python` is the same for every tool.
 $prefix = "$(& conda run -n $CondaEnv python -c "import sys; print(sys.prefix)" 2>$null | Where-Object { "$_".Trim() } | Select-Object -Last 1)".Trim()
@@ -56,7 +62,7 @@ switch ($Tool) {
 $code = $LASTEXITCODE
 $end = Get-Date
 $sec = [math]::Round(($end - $start).TotalSeconds, 1)
-[pscustomobject]@{ name = $Name; task = $Task; tool = $Tool; model = $Model; effort = $Effort; conda_env = $CondaEnv; exit = $code
+[pscustomobject]@{ name = $Name; task = $Task; tool = $Tool; model = $Model; effort = $Effort; way = $Way; conda_env = $CondaEnv; exit = $code
   start = $start.ToString('o'); end = $end.ToString('o'); seconds = $sec
 } | ConvertTo-Json | Set-Content (Join-Path $logs "$Name.meta.json") -Encoding utf8
 "$Name exit=$code seconds=$sec"

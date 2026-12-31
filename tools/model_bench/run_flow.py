@@ -21,6 +21,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
+import collect
+
 KIT = os.path.dirname(os.path.abspath(__file__))
 MODELS = {"fable": ("claude", "claude-fable-5-2"), "astra": ("codex", "gpt-6.3-astra")}
 OTHER = {"fable": "astra", "astra": "fable"}
@@ -67,8 +69,6 @@ def run(who, effort, prompt, cwd, out_base):
 
 def final_text(stage):
     """The stage's last message (the review text for a review stage)."""
-    sys.path.insert(0, KIT)
-    import collect
     return collect.tokens_file(stage["out"], stage["tool"], stage["model"], stage["start"])["final"]
 
 
@@ -89,7 +89,6 @@ def main():
     runs, logs, stages = (os.path.join(base, x) for x in ("runs", "logs", "stages"))
     for d in (runs, logs, stages):
         os.makedirs(d, exist_ok=True)
-    task_md = os.path.join(KIT, "tasks", a.task, "TASK.md")
 
     # 1. drafts
     drafts = {}
@@ -97,8 +96,7 @@ def main():
         d = os.path.join(stages, "draft-" + who)
         if os.path.isdir(d):
             shutil.rmtree(d)
-        os.makedirs(d)
-        shutil.copy(task_md, d)
+        collect.lay_out(a.task, d)
         drafts[who] = d
     with ThreadPoolExecutor(4) as ex:
         draft_stage = dict(zip(MODELS, ex.map(

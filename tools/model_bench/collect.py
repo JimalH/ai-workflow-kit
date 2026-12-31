@@ -1,12 +1,13 @@
 """Collect time, tokens, cost and test results for one round; optionally build the blind judging package.
 
   python collect.py round1                 print the table, write work/round1/metrics.json
-  python collect.py round1 --judge         also write work/round1/judge, judge-a and judge-b
+  python collect.py round1 --judge         also write work/round1/judge and a copy per judge: judge-a, -b, -c
   python collect.py round1 --work D:/x     use another work folder
 
 Run it with the same Python (conda env) the runs used.
 """
 import argparse
+import filecmp
 import json
 import os
 import random
@@ -35,14 +36,38 @@ PRICES = {
     "newapi/k3.1-pro": (2.00, 0.20, 10.00),  # third-party reports; no price yet for k3.2-flash
 }
 IDENT = re.compile(r"claude|codex|deepseek|gpt|fable|opus|anthropic|openai|\bdsh\b|sonnet|haiku|astra|\bluna\b|terra\b|\bsol\b"
-                   r"|opencode|newapi|kimi|moonshot|\bk3\.\d|\bglm|zhipu|z\.ai|\bds41|\bk3[12](pro|flash)", re.I)
+                   r"|opencode|newapi|kimi|moonshot|\bk3\.\d|\bglm|zhipu|z\.ai|\bds41|\bk3[12](pro|flash)"
+                   r"|gemini|antigravity|\bagy\b|\bneon\b|\bhelium\b|\bcarbon\b", re.I)
+
+
+def private_dir():
+    """Folder with the tasks and records that must not be published (MODEL_BENCH_PRIVATE), or None."""
+    return os.environ.get("MODEL_BENCH_PRIVATE") or None
+
+
+def task_dir(task):
+    """Folder of a task: in the kit, else in the private folder."""
+    roots = [os.path.join(r, "tasks") for r in (KIT, private_dir()) if r]
+    for r in roots:
+        if os.path.exists(os.path.join(r, task, "task.json")):
+            return os.path.join(r, task)
+    sys.exit("no task '%s' in %s" % (task, " or ".join(roots)))
+
+
+def lay_out(task, dst):
+    """Give a run folder what the model may see: TASK.md and the files of input/."""
+    src = task_dir(task)
+    os.makedirs(dst, exist_ok=True)
+    if os.path.isdir(os.path.join(src, "input")):
+        shutil.copytree(os.path.join(src, "input"), dst, dirs_exist_ok=True)
+    shutil.copy(os.path.join(src, "TASK.md"), dst)
 
 
 def task_cfg(task):
-    d = os.path.join(KIT, "tasks", task)
+    d = task_dir(task)
     with open(os.path.join(d, "task.json"), encoding="utf-8") as f:
         cfg = json.load(f)
-    cfg["dir"] = d
+    cfg.update(dir=d, name=task)
     return cfg
 
 
@@ -143,7 +168,9 @@ def tokens_file(p, tool, model, start_iso):
     return t
 
 
-def own_tests(d):
+def own_tests(d, cfg):
+    if not cfg.get("tests"):
+        return {"status": "none asked", "ran": 0}
     try:
         p = subprocess.run([sys.executable, "-m", "unittest"], cwd=d, capture_output=True, text=True, timeout=180, env=ENV)
     except subprocess.TimeoutExpired:
@@ -153,6 +180,8 @@ def own_tests(d):
 
 
 def hidden(d, cfg):
+    if not os.path.exists(os.path.join(cfg["dir"], "hidden", "hidden_check.py")):
+        return {"passed": None, "total": None}
     p = subprocess.run([sys.executable, os.path.join(cfg["dir"], "hidden", "hidden_check.py"), d],
                        capture_output=True, text=True, timeout=3000, env=ENV)
     try:
@@ -173,14 +202,19 @@ def probes(d, cfg):
         return {"error": type(x).__name__}
 
 
-def files(d):
+def files(d, cfg):
+    """What the run created or changed; the task's own input files are left out while unchanged."""
     out = []
+    given = os.path.join(cfg["dir"], "input")
     for root, dirs, fs in os.walk(d):
         dirs[:] = [x for x in dirs if x != "__pycache__"]
         for f in fs:
             full = os.path.join(root, f)
             rel = os.path.relpath(full, d).replace("\\", "/")
             if rel == "TASK.md":
+                continue
+            src = os.path.join(given, rel)
+            if os.path.exists(src) and filecmp.cmp(src, full, shallow=False):
                 continue
             try:
                 lines = len(read(full).splitlines())
@@ -190,9 +224,15 @@ def files(d):
     return sorted(out, key=lambda x: x["path"])
 
 
+def criteria(cfg):
+    """What the judges look at: the task's hidden/CRITERIA.md, else the usual list for code with tests."""
+    p = os.path.join(cfg["dir"], "hidden", "CRITERIA.md")
+    return read(p if os.path.exists(p) else os.path.join(KIT, "CRITERIA_CODE.md")).strip()
+
+
 def build_judge(base, runs, rows, cfg, no_final=False):
     J = os.path.join(base, "judge")
-    for d in (J, J + "-a", J + "-b"):
+    for d in (J, J + "-a", J + "-b", J + "-c"):
         if os.path.isdir(d):
             shutil.rmtree(d)
     os.makedirs(J)
@@ -217,8 +257,8 @@ def build_judge(base, runs, rows, cfg, no_final=False):
                     with open(full, "w", encoding="utf-8") as fh:
                         fh.write(txt)
         h, o, t = r["hidden"], r["own_tests"], r["tokens"]
-        md.append("| %s | %s | %s | %s | %s | %s/%s | %s (%s tests) | %s |" % (
-            r["label"], r["seconds"], t["total"], t["output"], t["cost_usd"], h.get("passed"), h.get("total"),
+        md.append("| %s | %s | %s | %s | %s | %s | %s (%s tests) | %s |" % (
+            r["label"], r["seconds"], t["total"], t["output"], t["cost_usd"], "none" if h.get("total") is None and not h.get("error") else "%s/%s" % (h.get("passed"), h.get("total")),
             o.get("status"), o.get("ran", "?"), ", ".join(f["path"] for f in r["files"]) or "(none)"))
     md += ["", "## Hidden check failures", ""]
     for r in rows:
@@ -242,7 +282,8 @@ def build_judge(base, runs, rows, cfg, no_final=False):
     with open(os.path.join(J, "RESULTS.md"), "w", encoding="utf-8") as f:
         f.write(text)
     brief = read(os.path.join(KIT, "JUDGE.md")).replace("{N}", str(n)).replace("{LAST}", last)
-    brief = brief.replace("{IMPL}", cfg["impl"]).replace("{TESTS}", cfg["tests"])
+    brief = brief.replace("{CRITERIA}", criteria(cfg))
+    brief = brief.replace("{DELIVERABLES}", " and ".join("`%s`" % x for x in (cfg["impl"], cfg["tests"]) if x))
     with open(os.path.join(J, "JUDGE.md"), "w", encoding="utf-8") as f:
         f.write(brief)
     leaks = []
@@ -255,9 +296,9 @@ def build_judge(base, runs, rows, cfg, no_final=False):
     print("identity words in the blind package: %d (must be 0 before judging)" % len(leaks))
     for x in leaks[:30]:
         print("   ", x)
-    for d in (J + "-a", J + "-b"):
+    for d in (J + "-a", J + "-b", J + "-c"):
         shutil.copytree(J, d)
-    print("blind packages:", J + "-a", "and", J + "-b")
+    print("blind packages, one per judge:", J + "-a, -b, -c")
 
 
 def main():
@@ -283,11 +324,11 @@ def main():
     for name in sorted(names, key=lambda n: label[n]):
         d = os.path.join(runs, name)
         meta = json.loads(read(os.path.join(logs, name + ".meta.json")))
-        row = {"label": label[name], "name": name, "tool": meta["tool"], "model": meta["model"],
+        row = {"label": label[name], "name": name, "task": cfg["name"], "tool": meta["tool"], "model": meta["model"],
                "effort": meta.get("effort") or "default", "exit": meta["exit"], "seconds": meta["seconds"],
-               "arm": meta.get("arm"), "tokens": tokens(logs, name, meta),
+               "arm": meta.get("arm"), "way": meta.get("way"), "tokens": tokens(logs, name, meta),
                "has_impl": os.path.exists(os.path.join(d, cfg["impl"])),
-               "own_tests": own_tests(d), "files": files(d)}
+               "own_tests": own_tests(d, cfg), "files": files(d, cfg)}
         row["hidden"] = hidden(d, cfg) if row["has_impl"] else {"passed": 0, "total": None, "error": cfg["impl"] + " missing"}
         row["probes"] = probes(d, cfg) if row["has_impl"] else {}
         rows.append(row)
