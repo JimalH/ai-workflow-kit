@@ -107,8 +107,9 @@ Example: 60 % of the week used after 3 of 7 days (43 %) is 17 points ahead: tigh
 
 ## Who reviews
 
-Set by the user, 2026-12-26, and confirmed on 2026-12-31 for every review, ordinary work included. The reviewer is a model of the first two tiers of the
-review row and from another vendor than the author; Astra first, being clearly the best. All work by DeepSeek,
+Set by the user, 2026-12-26, and confirmed on 2026-12-31 for every review, ordinary work included. The
+reviewer is a model of the first two tiers of the review row and from another vendor than the author; Astra first,
+being the best in most of the sources. All work by DeepSeek,
 Kimi and GLM is reviewed this way before it is accepted.
 
 | Author | Reviewer |
