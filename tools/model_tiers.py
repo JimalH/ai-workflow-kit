@@ -13,6 +13,8 @@ def problems(data):
     pools = data["quota"]["pools"]
     for key, m in models.items():
         out += [f"{key}: no quota pool {p}" for p in m["quota_pools"] if p not in pools]
+        out += [f"{key}: private code pool {p} not in quota_pools"
+                for p in m.get("private_code_pools", []) if p not in m["quota_pools"]]
         if m["effort"] not in m["efforts"]:
             out.append(f"{key}: effort {m['effort']} not in efforts")
     keys = [k["key"] for k in data["kinds"]]

@@ -84,8 +84,10 @@ Evidence, read by 2026-12-31. Compare only inside one line.
   and is cheaper.
 - Fable has a limit of its own and is the dearest: inside its tier take it last (`last_in_tier` in the data), except
   for coordination and design.
-- Private code goes to DeepSeek through dsh (the vendor's own API), never through a relay. OpenCode Go
-  counts as a relay here, so Kimi and GLM get no private code.
+- **API keys the user has provided may be used with the subscription or account they belong to, private code
+  included** (the user's decision, 2026-12-31). So DeepSeek, Kimi and GLM take private code through OpenCode Go;
+  DeepSeek may also take it through dsh (the vendor's own API). Other relays get no private code. A key is used from
+  where the user keeps it and never printed, logged or committed.
 - Research on the web needs a tool with web access: `agy-settings.json` and the bench's `opencode.json` block it.
 
 ### Who gets the work: tier first, then pace
@@ -102,7 +104,8 @@ Evidence, read by 2026-12-31. Compare only inside one line.
 5. A weekly or monthly window about to reset with quota left: use that pool first, up to its ceiling below.
 6. Only new work moves; running work stays where it is. Look before each batch and each milestone.
 7. A pool whose use cannot be read counts neither as free nor as used up: keep the current choice and say so.
-8. Moving work to a pay-per-token pool needs the user's yes, except private code on DeepSeek's own API.
+8. Moving work to a pay-per-token pool needs the user's yes, except private code on DeepSeek's own API when
+   OpenCode Go is tight.
 
 Example: 60 % of the week used after 3 of 7 days (43 %) is 17 points ahead: tight. 30 % used after 5 days
 (71 %) is 41 points behind: plenty of room.
@@ -141,7 +144,8 @@ Kimi and GLM is reviewed this way before it is accepted.
 
 DeepSeek as implementer (the user's decisions: 2026-11-18, in use next to Sonnet; 2026-12-23,
 first choice for ordinary work; 2026-12-26, no reviews after the review test;
-2026-12-31, the worker for the bulk of the execution). OpenCode Go carries it, dsh carries private code. The terms:
+2026-12-31, the worker for the bulk of the execution). OpenCode Go carries it first, private
+code included; dsh is the second way. The terms:
 
 - Write code with it at `high`. `low` had real bugs in both December tasks (quality 6.0
   against 7.8; one judge gave it 3 of 10 on one of them) and is for bulk work without code only.
@@ -185,7 +189,7 @@ Verify always (the report is never accepted without the Coordinator's own checks
 | Codex, subscription shared with the user's own assistant use | weekly; five-hour depending on the plan: to be confirmed | a person: `/status` in Codex. Without a person: `account/rateLimits/read` of `codex app-server` ([added by OpenAI](https://github.com/openai/codex/pull/5302)), not tried here yet; until then ask the user before a batch the size of a milestone | about 80 % |
 | Gemini, subscription, one quota for all machines | five-hour and weekly | `agy usage` (percent left and reset time in UTC; used once here) | none set; paid credits stay off. On 2026-12-30, 6 small coding runs and 6 reviews (2 cut off) used up one five-hour window and 26 points of the week |
 | OpenCode Go, subscription, **one quota for DeepSeek, Kimi and GLM together** | five-hour (20 % of the month), weekly (50 %, resets Monday 00:00 UTC), monthly | `GET https://opencode.ai/inference/go/v1/usage` with the key: `percent` and `resetsAt` for `rolling` (five-hour), `weekly`, `monthly` | none set; "Use balance" stays off, so it stops when used up |
-| DeepSeek's own API (dsh), prepaid | none, no reset | `GET https://api.deepseek.com/user/balance` with the key: `total_balance`; not tried here yet | the balance. It takes private code, and DeepSeek's work when OpenCode Go is tight |
+| DeepSeek's own API (dsh), prepaid | none, no reset | `GET https://api.deepseek.com/user/balance` with the key: `total_balance`; not tried here yet | the balance. Second way for DeepSeek's work, when OpenCode Go is tight (pace rule 8) |
 
 - A switch from DeepSeek to Kimi or GLM does not relieve OpenCode Go: they draw on the same quota, and Kimi uses it up
   much faster (estimated requests in five hours on the base plan: DeepSeek 43,300, Kimi K3.2 Flash 2,650, GLM 5.3
@@ -223,7 +227,10 @@ From its documentation, read 2026-12-30, and one round of judging runs that day.
 one `tools/model_bench/run_one.ps1` uses, with the provider name changed; **this exact form has not been
 run yet**, so try it on a small task first.
 
-- Not for private code (see Tiers by kind of work).
+- Private code is allowed (see Tiers by kind of work). Its [documentation](https://opencode.ai/docs/go.md), read
+  2026-12-31, gives 0 days of data retention for DeepSeek V4.1 Flash, Kimi K3.1 Pro, Kimi K3.2 Flash and GLM 5.3.
+  For DeepSeek this rests on an agreement renewed monthly, shown as valid through 2026-12-31: look there for the
+  renewal.
 - Model ids: `kimi-k3.1-pro`, `kimi-k3.2-flash`, `glm-5.3`, `deepseek-v4.1-flash`, from a
   [third-party list](https://mastra.ai/models/providers/opencode-go.md) read on 2026-12-31 and not run yet; the
   official list is `https://opencode.ai/inference/go/v1/models`. DeepSeek models work only after an
