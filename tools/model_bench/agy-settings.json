@@ -1,0 +1,11 @@
+{
+  "agentMode": "accept-edits",
+  "toolPermission": "request-review",
+  "allowNonWorkspaceAccess": false,
+  "useG1Credits": false,
+  "permissions": {
+    "allow": ["command(regex:python(\\s+(\"[^\"`$]*\"|'[^']*'|[^\\s;&|`$<>\"'()]+))*)"],
+    "ask": [],
+    "deny": ["read_url(*)", "execute_url(*)", "download_url(*)", "mcp(*)"]
+  }
+}

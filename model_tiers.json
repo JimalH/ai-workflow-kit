@@ -1,0 +1,492 @@
+{
+ "schema": 1,
+ "checked": "2026-12-31",
+ "note": "Source of the tier table in MODEL_MAP.md; edit here, then run tools/model_tiers.py. Readers ignore fields they do not know. id null: exact id not confirmed. low_evidence: placed without a benchmark of that kind of work.",
+ "models": {
+  "fable": {
+   "name": "Claude Fable 5.2",
+   "id": "claude-fable-5-2",
+   "vendor": "anthropic",
+   "quota_pools": ["claude"],
+   "effort": "high",
+   "may_review": false
+  },
+  "opus": {
+   "name": "Claude Opus 5.6",
+   "id": "claude-opus-5-6",
+   "vendor": "anthropic",
+   "quota_pools": ["claude"],
+   "effort": "high",
+   "may_review": true
+  },
+  "sonnet": {
+   "name": "Claude Sonnet 5.6",
+   "id": "claude-sonnet-5-6",
+   "vendor": "anthropic",
+   "quota_pools": ["claude"],
+   "effort": "medium",
+   "may_review": false
+  },
+  "haiku": {
+   "name": "Claude Haiku 5.5",
+   "id": "claude-haiku-5-5",
+   "vendor": "anthropic",
+   "quota_pools": ["claude"],
+   "effort": "low",
+   "may_review": false
+  },
+  "astra": {
+   "name": "GPT-6.3 Astra",
+   "id": "gpt-6.3-astra",
+   "vendor": "openai",
+   "quota_pools": ["codex"],
+   "effort": "high",
+   "may_review": true
+  },
+  "sol": {
+   "name": "GPT-6.2 Sol",
+   "id": "gpt-6.2-sol",
+   "vendor": "openai",
+   "quota_pools": ["codex"],
+   "effort": "high",
+   "may_review": true
+  },
+  "terra": {
+   "name": "GPT-6.1 Terra",
+   "id": "gpt-6.1-terra",
+   "vendor": "openai",
+   "quota_pools": ["codex"],
+   "effort": "high",
+   "may_review": true
+  },
+  "neon": {
+   "name": "Gemini 4 Neon",
+   "id": "gemini-4-neon-high",
+   "vendor": "google",
+   "quota_pools": ["gemini"],
+   "effort": "high",
+   "may_review": true
+  },
+  "helium": {
+   "name": "Gemini Helium",
+   "id": "gemini-helium-high",
+   "vendor": "google",
+   "quota_pools": ["gemini"],
+   "effort": "high",
+   "may_review": false
+  },
+  "carbon": {
+   "name": "Gemini 4 Carbon",
+   "id": "gemini-4-carbon-high",
+   "vendor": "google",
+   "quota_pools": ["gemini"],
+   "effort": "high",
+   "may_review": false
+  },
+  "deepseek": {
+   "name": "DeepSeek V4.1 Flash",
+   "id": "deepseek-flash",
+   "vendor": "deepseek",
+   "quota_pools": ["opencode-go", "deepseek-api"],
+   "effort": "high",
+   "may_review": false,
+   "private_code_pool": "deepseek-api"
+  },
+  "kimi-pro": {
+   "name": "Kimi K3.1 Pro",
+   "id": null,
+   "vendor": "moonshot",
+   "quota_pools": ["opencode-go"],
+   "effort": "high",
+   "may_review": false
+  },
+  "kimi-flash": {
+   "name": "Kimi K3.2 Flash",
+   "id": null,
+   "vendor": "moonshot",
+   "quota_pools": ["opencode-go"],
+   "effort": "high",
+   "may_review": false
+  },
+  "glm": {
+   "name": "GLM 5.3",
+   "id": null,
+   "vendor": "zhipu",
+   "quota_pools": ["opencode-go"],
+   "effort": "high",
+   "may_review": false
+  }
+ },
+ "kinds": [
+  {
+   "key": "coordination",
+   "name": "Coordination: talking to the user, briefs, checking results",
+   "tiers": {
+    "1": [
+     {"model": "fable"},
+     {"model": "opus"}
+    ],
+    "2": [
+     {"model": "astra", "low_evidence": true},
+     {"model": "neon", "low_evidence": true}
+    ],
+    "3": []
+   },
+   "evidence": ["arena-agent"],
+   "note": "The other vendors have not been tried as the main session here; the user decides that switch"
+  },
+  {
+   "key": "design",
+   "name": "Planning and design, project plans",
+   "tiers": {
+    "1": [
+     {"model": "fable", "low_evidence": true},
+     {"model": "opus", "low_evidence": true},
+     {"model": "astra", "low_evidence": true}
+    ],
+    "2": [
+     {"model": "neon", "low_evidence": true}
+    ],
+    "3": [
+     {"model": "sol", "low_evidence": true}
+    ]
+   },
+   "evidence": ["aa-index"],
+   "note": "No benchmark for it found: placed by general strength"
+  },
+  {
+   "key": "code-spec",
+   "name": "Code from a clear spec: most ordinary work",
+   "tiers": {
+    "1": [
+     {"model": "deepseek"},
+     {"model": "helium"}
+    ],
+    "2": [
+     {"model": "terra"},
+     {"model": "sol"},
+     {"model": "kimi-flash"},
+     {"model": "sonnet"}
+    ],
+    "3": [
+     {"model": "kimi-pro"},
+     {"model": "glm"}
+    ]
+   },
+   "evidence": ["livebench-coding", "kit-code"],
+   "note": "Enough quality for the least quota; the strongest models are kept for hard work"
+  },
+  {
+   "key": "code-hard",
+   "name": "Hard or high-risk code: performance, concurrency, storage, security, permissions, auto-update",
+   "tiers": {
+    "1": [
+     {"model": "astra"},
+     {"model": "opus"},
+     {"model": "fable"}
+    ],
+    "2": [
+     {"model": "neon"},
+     {"model": "sonnet"},
+     {"model": "kimi-pro"}
+    ],
+    "3": [
+     {"model": "sol"}
+    ]
+   },
+   "evidence": ["terminal-bench", "kit-sheet"],
+   "note": "Fable costs about three times Astra for a lower score: last of its tier"
+  },
+  {
+   "key": "code-existing",
+   "name": "Changes and bug fixes in an existing project; briefs with open decisions",
+   "tiers": {
+    "1": [
+     {"model": "opus"},
+     {"model": "astra"},
+     {"model": "sonnet"}
+    ],
+    "2": [
+     {"model": "fable"},
+     {"model": "neon"},
+     {"model": "sol"},
+     {"model": "terra"}
+    ],
+    "3": [
+     {"model": "helium"},
+     {"model": "kimi-flash"}
+    ]
+   },
+   "evidence": ["livebench-coding", "swe-atlas"],
+   "note": "DeepSeek only once every decision is settled, as clear-spec code"
+  },
+  {
+   "key": "review",
+   "name": "Review (who may review whom: below)",
+   "tiers": {
+    "1": [
+     {"model": "astra"}
+    ],
+    "2": [
+     {"model": "neon"},
+     {"model": "sol"},
+     {"model": "terra"},
+     {"model": "opus"}
+    ],
+    "3": [
+     {"model": "sonnet"},
+     {"model": "kimi-pro"}
+    ]
+   },
+   "evidence": ["bug-hunt", "capy", "code-review-bench", "kit-review"],
+   "note": ""
+  },
+  {
+   "key": "mechanical",
+   "name": "Mechanical and bulk work: scaffolding, config, running tests, long unattended runs",
+   "tiers": {
+    "1": [
+     {"model": "deepseek", "low_evidence": true}
+    ],
+    "2": [
+     {"model": "kimi-flash", "low_evidence": true},
+     {"model": "haiku", "low_evidence": true},
+     {"model": "terra", "low_evidence": true}
+    ],
+    "3": []
+   },
+   "evidence": ["livebench-coding"],
+   "note": "Any of them is good enough: placed by price and quota"
+  },
+  {
+   "key": "ui",
+   "name": "UI, web pages",
+   "tiers": {
+    "1": [
+     {"model": "astra"},
+     {"model": "opus"}
+    ],
+    "2": [
+     {"model": "fable"},
+     {"model": "kimi-flash"},
+     {"model": "neon"},
+     {"model": "sol"},
+     {"model": "helium"}
+    ],
+    "3": [
+     {"model": "deepseek"},
+     {"model": "kimi-pro"}
+    ]
+   },
+   "evidence": ["arena-webdev"],
+   "note": ""
+  },
+  {
+   "key": "3d",
+   "name": "3D scenes in a web page",
+   "tiers": {
+    "1": [
+     {"model": "astra"},
+     {"model": "opus"}
+    ],
+    "2": [
+     {"model": "sol"},
+     {"model": "sonnet"},
+     {"model": "neon"},
+     {"model": "kimi-flash"}
+    ],
+    "3": [
+     {"model": "deepseek"}
+    ]
+   },
+   "evidence": ["arena-3d", "aa-3d"],
+   "note": "Browser scenes only; no data for Blender, CAD or 3D printing"
+  },
+  {
+   "key": "office",
+   "name": "Research, reports, spreadsheets, office documents",
+   "tiers": {
+    "1": [
+     {"model": "opus"},
+     {"model": "astra"},
+     {"model": "fable"}
+    ],
+    "2": [
+     {"model": "sonnet"},
+     {"model": "neon"},
+     {"model": "helium"},
+     {"model": "kimi-flash"}
+    ],
+    "3": [
+     {"model": "deepseek"},
+     {"model": "sol"}
+    ]
+   },
+   "evidence": ["aa-briefcase", "arena-work", "vals-excel"],
+   "note": "Much reading for a small result: start at tier 2"
+  },
+  {
+   "key": "facts",
+   "name": "Factual questions",
+   "tiers": {
+    "1": [
+     {"model": "opus"},
+     {"model": "neon"}
+    ],
+    "2": [
+     {"model": "sonnet"},
+     {"model": "helium"}
+    ],
+    "3": [
+     {"model": "astra"},
+     {"model": "kimi-pro"}
+    ]
+   },
+   "evidence": ["aa-omniscience"],
+   "note": "Tier 3: check every fact"
+  },
+  {
+   "key": "writing",
+   "name": "Creative writing; writing in Chinese",
+   "tiers": {
+    "1": [
+     {"model": "opus"},
+     {"model": "astra"}
+    ],
+    "2": [
+     {"model": "sonnet"},
+     {"model": "fable"}
+    ],
+    "3": [
+     {"model": "carbon"},
+     {"model": "glm"},
+     {"model": "kimi-pro"}
+    ]
+   },
+   "evidence": ["lech-mazur", "arena-writing"],
+   "note": "No data for Chinese. On Carbon the two rankings disagree"
+  }
+ ],
+ "evidence": {
+  "arena-agent": {
+   "name": "Arena agent board, net lift %, week of 2026-12-21",
+   "url": "https://www.ithome.com/1/048/501.htm",
+   "source": "public",
+   "scores": "Fable 34.9, Astra 29.5, Opus 26.5, Sonnet 24.1, Neon 23.6, Kimi K3.2 Flash 12.1, DeepSeek 5.4"
+  },
+  "aa-index": {
+   "name": "Artificial Analysis Intelligence Index v5.1.1 at high",
+   "url": "https://www.benchleader.com/benchmarks/aa_intelligence_index_v5",
+   "source": "public",
+   "scores": "Opus 61.2, Fable 58.1, Astra 57.6, Neon 56.8, Sol 51.1, Helium 50.1, DeepSeek 37.4"
+  },
+  "livebench-coding": {
+   "name": "LiveBench 2.0 Coding, real bugs in a large repository, highest effort",
+   "url": "https://www.benchleader.com/benchmarks/livebench2_coding",
+   "source": "public",
+   "scores": "Astra 88.6, Opus 88.5, Sonnet 88.1, Carbon 83.3, Fable 79.2, Neon 79.0, Sol 77.8, Terra 77.7, Helium 73.8, Kimi K3.2 Flash 71.8, Haiku 68.8, DeepSeek 67.3, Kimi K3.1 Pro 51.0"
+  },
+  "terminal-bench": {
+   "name": "Terminal-Bench 4.1 run by Vals AI, long hard tasks, score and cost a task",
+   "url": "https://www.vals.ai/benchmarks/terminal-bench-4-1",
+   "source": "public",
+   "scores": "Astra 71.7 ($5.53), Opus 67.2 ($2.56), Fable 66.2 ($14.56), Carbon 64.1 ($7.45), Kimi K3.1 Pro 64.1 ($4.57), Neon 63.6 ($6.42), Sonnet 62.6 ($1.85), Sol 58.1 ($1.13), Terra 51.0, Helium 47.0, DeepSeek 45.0"
+  },
+  "swe-atlas": {
+   "name": "Scale SWE Atlas, understanding, testing and refactoring a codebase, highest effort, about 5 points of error",
+   "url": "https://labs.scale.com/leaderboard/swe-atlas?tab=overall",
+   "source": "public",
+   "scores": "Fable 80.6, Neon 72.0, Carbon 71.5, DeepSeek 62.1, Kimi K3.1 Pro 61.1, Sol 60.5, Haiku 59.4, GLM 5.3 58.1, Terra 57.7; Opus 5.6, Astra and Sonnet 5.6 not in it"
+  },
+  "vals-excel": {
+   "name": "Vals AI Excel modelling v1.1, score and cost a task",
+   "url": "https://www.vals.ai/benchmarks/emb-v1-1",
+   "source": "public",
+   "scores": "Astra 78.2 ($5.03), Fable 77.4 ($6.67), Opus 76.5 ($2.13), Neon 76.5 ($3.82), Sonnet 76.0 ($1.40), Sol 74.3 ($0.84), Helium 73.9 ($0.95), Terra 73.3 ($0.56), Kimi K3.1 Pro 70.0, DeepSeek 69.3 ($0.30)"
+  },
+  "bug-hunt": {
+   "name": "Bug Hunt Bench, bugs fixed of 105, highest effort",
+   "url": "https://bughunt.productcompass.pm/",
+   "source": "public",
+   "scores": "Astra 64.7, Opus 64.3, Neon 60.4, Fable 58.0, Carbon 57.3, Sol 54.7, Sonnet 49.0, DeepSeek 49.0, Helium 45.0"
+  },
+  "capy": {
+   "name": "Capy, verified bugs found per pull request (Capy sells a review product)",
+   "url": "https://capy.ai/resources/ai-code-review-benchmark",
+   "source": "public",
+   "scores": "Astra 3.55, Terra 3.05, Neon 2.72, Sol 2.70, Carbon 2.37, Opus 2.23, Sonnet 2.02, Fable 1.40, Kimi K3.1 Pro 1.27, DeepSeek 1.18"
+  },
+  "code-review-bench": {
+   "name": "Code Review Bench, F2 (its maker Kodus sells a review product)",
+   "url": "https://codereviewbench.com/leaderboard",
+   "source": "public",
+   "scores": "Astra 60.3, Kimi K3.1 Pro 54.3, Fable 49.7, DeepSeek 40.4, GLM 5.3 38.6; Opus 5.6, Neon and Sol not in it"
+  },
+  "arena-webdev": {
+   "name": "Arena WebDev, user votes, score and price a task",
+   "url": "https://arena.ai/leaderboard/code/webdev/pareto",
+   "source": "public",
+   "scores": "Astra 1933 ($9.57), Opus high 1862 ($3.85), Fable 1816 ($12.55), Kimi K3.2 Flash 1772 ($0.33), Neon 1760 ($2.43), Sol 1756 ($1.48), Helium 1754 ($1.07), DeepSeek 1695 ($0.31), Kimi K3.1 Pro 1682"
+  },
+  "arena-3d": {
+   "name": "Arena 3D, user votes",
+   "url": "https://arena.ai/leaderboard/code/webdev/3d",
+   "source": "public",
+   "scores": "Astra 2049, Opus high 1981, Fable 1899, Sol 1849, Kimi K3.2 Flash 1830, Neon 1826; DeepSeek's October version 1689"
+  },
+  "aa-3d": {
+   "name": "AA-3D v2, highest effort",
+   "url": "https://www.benchleader.com/benchmarks/aa_3d",
+   "source": "public",
+   "scores": "Astra 1360, Sol 1281, Sonnet 1259, Opus 1246, Neon 1219, Fable 1208, Kimi K3.1 Pro 1114"
+  },
+  "aa-briefcase": {
+   "name": "AA-Briefcase at high, about 10 points of error",
+   "url": "https://artificialanalysis.ai/evaluations/aa-briefcase",
+   "source": "public",
+   "scores": "Kimi K3.2 Flash 1727, Opus 1677, Fable 1671, Helium 1654, Astra 1645, Neon 1622, DeepSeek 1619, Sonnet 1604, Sol 1539, Terra 1265"
+  },
+  "arena-work": {
+   "name": "Arena work board",
+   "url": "https://arena.ai/leaderboard/agent/work",
+   "source": "public",
+   "scores": "Fable 1434, Astra 1394, Opus 1362, Sonnet 1349, Neon 1325, Helium 1262, Terra 1167, DeepSeek 1160"
+  },
+  "aa-omniscience": {
+   "name": "AA-Omniscience, score and hallucination rate (reprint)",
+   "url": "https://hwbusters.com/systems/claude-opus-5-6-sonnet-5-6-benchmarks-vs-gpt-6-3-gemini-local-ai/5/",
+   "source": "public",
+   "scores": "Opus high 66 / 35 %, Sonnet high 59 / 39 %, Neon 55 / 14 %, Helium 48 / 18 %, Astra 43 / 64 %, Kimi K3.1 Pro 30 / 37 %, DeepSeek -0.5 / 64 %"
+  },
+  "lech-mazur": {
+   "name": "Lech Mazur short stories, judged by AI",
+   "url": "https://www.benchmarkalmanac.com/benchmarks/lech-mazur-creative-writing/",
+   "source": "public",
+   "scores": "Opus 4.5, Astra 4.1, Sonnet 3.7, Fable 3.3, GLM 5.3 2.3, Kimi K3.1 Pro 2.1, Carbon 1.4, Neon 0.6, DeepSeek -1.1"
+  },
+  "arena-writing": {
+   "name": "Arena creative writing, user votes, 2026-12-28",
+   "url": "https://arena.ai/leaderboard/chat/text/creative-writing",
+   "source": "public",
+   "scores": "Astra 1547, Carbon 1547, Fable 1524, Neon 1518, Opus medium 1505, Sonnet medium 1499"
+  },
+  "kit-code": {
+   "name": "This kit, two small tasks, blind quality at high",
+   "url": "tools/model_bench/results/2026-12-30-gemini.md",
+   "source": "own",
+   "scores": "Helium 8.5, Kimi K3.1 Pro 7.9, DeepSeek 7.7, Kimi K3.2 Flash 7.3, GLM 5.3 6.9"
+  },
+  "kit-sheet": {
+   "name": "This kit, one hard task, quality of the draft by the Astra judge",
+   "url": "tools/model_bench/results/2026-12-25-review-matrix.md",
+   "source": "own",
+   "scores": "Opus 8.2, Astra 6.5 (own vendor), DeepSeek 4.3; Fable, in an earlier round, had the most calls over the time limit"
+  },
+  "kit-review": {
+   "name": "This kit, share of known causes found per review; different sets of drafts",
+   "url": "tools/model_bench/results/2026-12-25-review-matrix.md",
+   "source": "own",
+   "scores": "Astra 76 to 88 %, Sol 56 %, Neon 49 %, Opus 29 to 40 %, DeepSeek 28 %"
+  }
+ }
+}
