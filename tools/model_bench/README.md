@@ -114,15 +114,13 @@ conda run -n model-bench python summary.py
 
 5. Write `results/<date>.md` (conditions, findings, limits) and update `MODEL_MAP.md`.
 
-## Private tasks and answers
+## Tasks are public
 
-This repository is public. A task that shows anything of a private project (code, data, names, how it works) never
-goes here, nor do its results. It goes in a private folder with the same layout (`tasks/`, `results/`), named in
-the environment variable `MODEL_BENCH_PRIVATE`; every script then reads both and writes the task's records there.
-`run_one.ps1` refuses to send a task marked `private` through a relay.
+This repository is public, and tasks from the user's projects go in it too (the user's decision, 2026-12-31). So
+whoever proposes a task from private code says so first, and `ADD_TASK.md` lists what never goes in.
 
-A public task and its hidden answers can end up in the training data of later models, which would lift their scores.
-So a task meant to serve for years is better kept private even when nothing in it is secret.
+A task and its hidden answers can end up in the training data of later models, which would lift their scores. When a
+new model does far better on the old tasks than on new ones, trust the new ones.
 
 `work/` is not committed, and the earlier submissions in it are needed for every later judging: keep a copy.
 

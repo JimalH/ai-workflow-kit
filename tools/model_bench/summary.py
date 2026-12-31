@@ -1,7 +1,7 @@
 """Write results/SUMMARY.md from results/records.csv: one section per ability area, one column per task.
 
-  python summary.py            rewrite the summary (with MODEL_BENCH_PRIVATE set, that folder gets its own, with both)
-  python summary.py --check    exit 1 when a committed summary is out of date
+  python summary.py            rewrite the summary
+  python summary.py --check    exit 1 when the committed summary is out of date
 
 Scores from different judging batches are not comparable, so a column shows only the task's newest judged batch.
 Rows without judges (a count of known problems found) compare across batches and are all shown.
@@ -68,14 +68,11 @@ def section(area, name, rows, order):
     return out + [""]
 
 
-def build(roots):
+def build():
     with open(os.path.join(collect.KIT, "areas.json"), encoding="utf-8") as f:
         areas = json.load(f)
-    rows, have = [], []
-    for root in roots:
-        rows += score.load(os.path.join(root, "results", "records.csv"))
-        d = os.path.join(root, "tasks")
-        have += sorted(t for t in os.listdir(d) if not t.startswith("_")) if os.path.isdir(d) else []
+    rows = score.load(os.path.join(collect.KIT, "results", "records.csv"))
+    have = sorted(t for t in os.listdir(os.path.join(collect.KIT, "tasks")) if not t.startswith("_"))
     first = {}
     for r in rows:
         first.setdefault(r["task"], len(first))
@@ -99,21 +96,14 @@ def build(roots):
 
 
 def main():
-    priv = collect.private_dir()
-    jobs = [(collect.KIT, [collect.KIT])] + ([(priv, [collect.KIT, priv])] if priv else [])
-    stale = False
-    for dst, roots in jobs:
-        path, text = os.path.join(dst, "results", "SUMMARY.md"), build(roots)
-        if "--check" in sys.argv:
-            if not os.path.exists(path) or collect.read(path) != text:
-                stale = True
-                print("out of date:", path)
-            continue
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(text)
-        print("wrote", path)
-    sys.exit(1 if stale else 0)
+    path, text = os.path.join(collect.KIT, "results", "SUMMARY.md"), build()
+    if "--check" in sys.argv:
+        if not os.path.exists(path) or collect.read(path) != text:
+            sys.exit("out of date: " + path)
+        return
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    print("wrote", path)
 
 
 if __name__ == "__main__":

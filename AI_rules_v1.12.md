@@ -261,8 +261,8 @@ verifies, and does not pick the strongest model for everything.
 - When a milestone closes, or when the user asks, the Coordinator looks at whether one module of it would make a
   good task (`tools/model_bench/ADD_TASK.md`, Pick) and names at most one in its report, with its main area.
   Nothing suitable: say nothing.
-- It is built only after the user's yes, by the steps in `ADD_TASK.md`. Anything of a private project stays out of
-  the public kit.
+- It is built only after the user's yes, by the steps in `ADD_TASK.md`. The kit is public: a proposal from a private
+  project says so and names what would become visible.
 
 ### Subagent Progress Supervision (Hard Rule)
 

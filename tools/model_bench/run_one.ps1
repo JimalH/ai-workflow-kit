@@ -5,7 +5,7 @@ param(
   [Parameter(Mandatory)] [ValidateSet('claude','codex','dsh','opencode')] [string]$Tool,
   [Parameter(Mandatory)] [string]$Model,
   [Parameter(Mandatory)] [string]$Effort,                                 # the tool's own level name
-  [string]$Task = 'cron',                                                 # a folder under tasks/, here or in $env:MODEL_BENCH_PRIVATE
+  [string]$Task = 'cron',                                                 # a folder under tasks/
   [string]$Round = 'round1',
   [string]$Work = (Join-Path $PSScriptRoot 'work'),                       # not committed
   [string]$CondaEnv = 'model-bench',                                      # one env for every run
@@ -16,11 +16,8 @@ $ErrorActionPreference = 'Stop'
 $runDir = Join-Path $Work "$Round\runs\$Name"
 $logs = Join-Path $Work "$Round\logs"
 $patches = Join-Path $Work 'patches'
-$roots = @($PSScriptRoot, $env:MODEL_BENCH_PRIVATE) | Where-Object { $_ }
-$taskDir = $roots | ForEach-Object { Join-Path $_ "tasks\$Task" } | Where-Object { Test-Path (Join-Path $_ 'TASK.md') } | Select-Object -First 1
-if (-not $taskDir) { throw "no task '$Task' under tasks\ in: $($roots -join ', ')" }
-$private = (Get-Content (Join-Path $taskDir 'task.json') -Raw -Encoding utf8 | ConvertFrom-Json).private
-if ($private -and $Tool -eq 'opencode') { throw "task '$Task' is private: no relay (MODEL_MAP.md, Levels)" }
+$taskDir = Join-Path $PSScriptRoot "tasks\$Task"
+if (-not (Test-Path (Join-Path $taskDir 'TASK.md'))) { throw "no task '$Task' (expected $taskDir)" }
 New-Item -ItemType Directory -Force $runDir, $logs, $patches | Out-Null
 $given = Join-Path $taskDir 'input'
 if (Test-Path $given) { Copy-Item (Join-Path $given '*') $runDir -Recurse -Force }

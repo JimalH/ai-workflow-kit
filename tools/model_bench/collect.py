@@ -40,18 +40,11 @@ IDENT = re.compile(r"claude|codex|deepseek|gpt|fable|opus|anthropic|openai|\bdsh
                    r"|gemini|antigravity|\bagy\b|\bneon\b|\bhelium\b|\bcarbon\b", re.I)
 
 
-def private_dir():
-    """Folder with the tasks and records that must not be published (MODEL_BENCH_PRIVATE), or None."""
-    return os.environ.get("MODEL_BENCH_PRIVATE") or None
-
-
 def task_dir(task):
-    """Folder of a task: in the kit, else in the private folder."""
-    roots = [os.path.join(r, "tasks") for r in (KIT, private_dir()) if r]
-    for r in roots:
-        if os.path.exists(os.path.join(r, task, "task.json")):
-            return os.path.join(r, task)
-    sys.exit("no task '%s' in %s" % (task, " or ".join(roots)))
+    d = os.path.join(KIT, "tasks", task)
+    if not os.path.exists(os.path.join(d, "task.json")):
+        sys.exit("no task '%s' in %s" % (task, os.path.dirname(d)))
+    return d
 
 
 def lay_out(task, dst):

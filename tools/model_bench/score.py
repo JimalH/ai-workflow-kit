@@ -112,14 +112,6 @@ def way(arm):
     return "solo" if arm in (None, "", "none", "solo") else "review by %s, then fix" % arm
 
 
-def records_path(cfg):
-    """Records of a private task stay in the private folder."""
-    root = os.path.dirname(os.path.dirname(cfg["dir"]))
-    if cfg.get("private") and os.path.abspath(root) == collect.KIT:
-        sys.exit("a private task must not lie in the kit: move it to MODEL_BENCH_PRIVATE")
-    return os.path.join(root, "results", "records.csv")
-
-
 def load(path):
     if not os.path.exists(path):
         return []
@@ -167,7 +159,7 @@ def main():
                     "tokens_k": num(r["tokens"]["total"] / 1000), "cost_usd": num(r["tokens"]["cost_usd"]),
                     "quality": num(q[r["name"]]), "scores": scores, "note": a.note})
     if a.record:
-        path = records_path(cfg)
+        path = os.path.join(collect.KIT, "results", "records.csv")
         old = load(path)
         if any(x["batch"] == a.round and x["task"] == task for x in old):
             sys.exit("round %s is in %s already; take its rows out first to record it again" % (a.round, path))

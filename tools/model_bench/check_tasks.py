@@ -1,6 +1,6 @@
 """Check every task before it is used: fields, area, and that the reference passes the hidden check.
 
-  python check_tasks.py            every task in the kit and in MODEL_BENCH_PRIVATE
+  python check_tasks.py            every task
   python check_tasks.py cron       named tasks only
 """
 import json
@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import collect
 
-NEED = ["title_zh", "area", "also", "source", "added", "private", "impl", "tests", "hidden_desc", "probe"]
+NEED = ["title_zh", "area", "also", "source", "added", "impl", "tests", "hidden_desc", "probe"]
 
 
 def check(name, areas):
@@ -24,8 +24,6 @@ def check(name, areas):
         return ["task.json: %s" % e]
     bad += ["task.json: no '%s'" % k for k in NEED if k not in cfg]
     bad += ["unknown area '%s'" % a for a in [cfg.get("area"), *cfg.get("also", [])] if a not in areas]
-    if cfg.get("private") and os.path.dirname(os.path.dirname(d)) == collect.KIT:
-        bad.append("marked private but lies in the public kit")
     for f, mark in (("TASK.md", "<short name>"), ("task.json", '"<'), ("task.json", "YYYY-MM-DD"),
                     ("hidden/CRITERIA.md", "<Only for tasks")):
         p = os.path.join(d, f)
@@ -60,11 +58,7 @@ def check(name, areas):
 def main():
     with open(os.path.join(collect.KIT, "areas.json"), encoding="utf-8") as f:
         areas = json.load(f)
-    names = sys.argv[1:]
-    if not names:
-        for root in filter(None, (collect.KIT, collect.private_dir())):
-            d = os.path.join(root, "tasks")
-            names += sorted(t for t in os.listdir(d) if not t.startswith("_")) if os.path.isdir(d) else []
+    names = sys.argv[1:] or sorted(t for t in os.listdir(os.path.join(collect.KIT, "tasks")) if not t.startswith("_"))
     failed = 0
     with ThreadPoolExecutor(3) as ex:
         found = list(ex.map(lambda n: check(n, areas), names))

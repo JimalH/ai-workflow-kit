@@ -26,17 +26,18 @@ nothing fits, propose a new area to the user instead of forcing one.
 
 ## 3. Propose
 
-Two or three lines to the user: what the task is, its area and why, how it will be checked, and whether it is
-public or private. Build it after a yes. A request to add a particular piece of work is that yes.
+Two or three lines to the user: what the task is, its area and why, and how it will be checked. Build it after a yes. A
+request to add a particular piece of work is that yes.
 
-**Private unless clearly not.** Code, data, names or methods of a project go in the private folder
-(`README.md`, Private tasks and answers). Data about people, credentials and unpublished research data go in
-neither: make synthetic data with the same difficulty. Rewriting a task with neutral names and made-up data can make it public;
-the user confirms that.
+The kit is a public repository. When the task comes from private code or a project that is not public, say so in the
+proposal and name what would become visible, so the user knows it before agreeing.
+
+Never in a task, whatever the answer: credentials, data about people, unpublished research data. Make synthetic data with
+the same difficulty. Leave out names and paths the task does not need.
 
 ## 4. Build
 
-1. Copy `tasks/_template/` to `tasks/<short-name>/` (in the private folder for a private task) and fill it in.
+1. Copy `tasks/_template/` to `tasks/<short-name>/` and fill it in.
 2. `TASK.md` states every rule the work is held to. In `open-build` and `design` tasks the open decisions stay open:
    write in `CRITERIA.md` which ones there are and what a good choice considers.
 3. The check, by kind of work:
@@ -55,6 +56,6 @@ the user confirms that.
 5. `python check_tasks.py <short-name>` must pass. It runs the reference through the hidden check.
 6. Try it once with a cheap model. When it misreads the task, mend `TASK.md`. When everything passes and
    the judges would see no difference, make it harder or drop it.
-7. Add the task to the table in `README.md` (public) and commit, with the area in the message.
+7. Add the task to the table in `README.md` and commit, with the area in the message.
 
 A task that has results is not changed any more: a changed task is a new one, under a new name.
